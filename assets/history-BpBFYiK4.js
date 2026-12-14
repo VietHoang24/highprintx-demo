@@ -1,0 +1,1 @@
+function e(e,t=history.state){try{History.prototype.replaceState.call(history,t,``,e)}catch{history.replaceState(t,``,e)}}export{e as t};

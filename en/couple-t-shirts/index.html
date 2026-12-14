@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <!-- Google tag (gtag.js): chỉ tải và gửi trên domain production; localhost, IP và subdomain khác làm bẩn số liệu GA4 -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    if (location.hostname === 'highxprint.com' || location.hostname === 'www.highxprint.com') {
+      var gtagScript = document.createElement('script');
+      gtagScript.async = true;
+      gtagScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-HDB06G37M8';
+      document.head.appendChild(gtagScript);
+      gtag('js', new Date());
+      // E-card ids (/ecd, /wtk) open a customer's gift page, and link tokens (?t=, ?token=) unlock forms:
+      // GA4 gets the address with them replaced. Other pages keep GA4's own page_location.
+      var gaRedact = function (href) {
+        try {
+          var u = new URL(href, location.origin);
+          u.pathname = u.pathname.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id').replace(/\/\d{20,}(?=\/|$)/g, '/:key');
+          ['t', 'token', 'access_token', 'order_access_token'].forEach(function (k) { if (u.searchParams.has(k)) u.searchParams.set(k, 'redacted'); });
+          return u.toString();
+        } catch (e) { return href; }
+      };
+      var gaConfig = {};
+      if (gaRedact(location.href) !== location.href) gaConfig.page_location = gaRedact(location.href);
+      if (document.referrer && gaRedact(document.referrer) !== document.referrer) gaConfig.page_referrer = gaRedact(document.referrer);
+      // Staff open highxprint.com/?hx_internal=1 once per device (=0 to undo); the "Internal Traffic" filter drops those hits.
+      try {
+        var internalFlag = new URLSearchParams(location.search).get('hx_internal');
+        if (internalFlag === '1') localStorage.setItem('hx_internal', '1');
+        if (internalFlag === '0') localStorage.removeItem('hx_internal');
+        if (localStorage.getItem('hx_internal') === '1') gaConfig.traffic_type = 'internal';
+      } catch (e) {}
+      // A short link (/s/code) sends its page_view from the router once the destination and campaign are known.
+      if (location.pathname.indexOf('/s/') === 0) gaConfig.send_page_view = false;
+      gtag('config', 'G-HDB06G37M8', gaConfig);
+      // A page_location set above would stick to later in-site navigations, so it follows every route change.
+      if (gaConfig.page_location) {
+        window.__gaRedact = gaRedact;
+        window.addEventListener('popstate', function () { gtag('set', 'page_location', gaRedact(location.href)); });
+      }
+      window.__urlRedact = gaRedact;
+    }
+  </script>
+  <!-- TikTok Pixel: hàng đợi ttq có ở mọi nơi để code gọi an toàn; script chỉ tải trên domain production.
+       Trang mở bằng e-card id hoặc link token không tải pixel (TikTok tự gửi URL trang, không che được). -->
+  <script>
+    !function (w, d, t) {
+      w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(
+var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=document.createElement("script")
+;n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
+      if ((location.hostname === 'highxprint.com' || location.hostname === 'www.highxprint.com')
+        && !(w.__urlRedact && w.__urlRedact(location.href) !== location.href)) {
+        w.__ttqLoaded = true;
+        // A TikTok ad click (?ttclid=) is kept before the router rewrites the address: the order sends it to TikTok's
+        // Events API from the server (analytics.ts adOrderContext). 30 days, replaced only by a new click.
+        try {
+          var ttclid = new URLSearchParams(location.search).get('ttclid');
+          if (ttclid && /^[A-Za-z0-9_.=-]{8,500}$/.test(ttclid)) {
+            d.cookie = 'hx_ttclid=' + encodeURIComponent(ttclid) + '; max-age=' + 30 * 86400 + '; path=/; domain=.highxprint.com; SameSite=Lax';
+            localStorage.setItem('hx_ttclid', ttclid);
+          }
+        } catch (e) {}
+        ttq.load('DB9KH6BC77U9F9PBAS8G');
+        if (location.pathname.indexOf('/s/') !== 0) ttq.page();
+      }
+    }(window, document, 'ttq');
+  </script>
+  <!-- Meta Pixel (dataset HIGHXPRINT_WEB 1429153838926109, BM HighXPrint Couple), same rules as the TikTok Pixel: production
+       domain only, no pixel on e-card id or link token pages. Order: keep fbclid as the _fbc cookie before the router
+       rewrites the address (/s/ short links), read the hashed matching data saved by analytics.ts (hx_meta_ids),
+       init with it, then PageView. Later pages of the single-page app are left to the pixel: it accepts one PageView per
+       load and sends the others itself on pushState/replaceState to a new address, so address cleanups go through
+       replaceUrlQuietly (utils/history.ts). Events: utils/analytics.ts;
+       PlaceOrder and Purchase also from the server (Conversions API, management modules/metaCapi). -->
+  <script>
+    (function (w, d) {
+      if ((location.hostname !== 'highxprint.com' && location.hostname !== 'www.highxprint.com')
+        || (w.__urlRedact && w.__urlRedact(location.href) !== location.href)) return;
+      try {
+        var fbclid = new URLSearchParams(location.search).get('fbclid');
+        if (fbclid) {
+          var m = d.cookie.match(/(?:^|; )_fbc=([^;]*)/);
+          var cur = m ? decodeURIComponent(m[1]) : '';
+          // Overwritten only by a new fbclid; its case is kept as Meta asks.
+          if (!cur || cur.split('.').pop() !== fbclid) {
+            var fbc = 'fb.1.' + Date.now() + '.' + fbclid;
+            d.cookie = '_fbc=' + fbc + '; max-age=' + 90 * 86400 + '; path=/; domain=.highxprint.com; SameSite=Lax';
+            localStorage.setItem('hx_fbc', fbc);
+          }
+        }
+      } catch (e) {}
+      var am = {};
+      try {
+        var ids = JSON.parse(localStorage.getItem('hx_meta_ids') || '{}');
+        ['em', 'ph', 'external_id'].forEach(function (k) { if (typeof ids[k] === 'string' && /^[a-f0-9]{64}$/.test(ids[k])) am[k] = ids[k]; });
+      } catch (e) {}
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+      n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+      n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+      t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(w,d,'script','https://connect.facebook.net/en_US/fbevents.js');
+      w.fbq('init', '1429153838926109', am);
+      if (location.pathname.indexOf('/s/') !== 0) w.fbq('track', 'PageView');
+    })(window, document);
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#8d2a2c">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Oversize cotton 250GSM couple T-shirts by HighXPrint, embroidered or printed in matching pairs, sizes XS to XL. Free delivery in Vietnam from 2 shirts.">
+  <meta name="keywords" content="áo đôi, áo cặp đôi, áo thun đôi, áo thun cặp đôi, áo thun, HighXPrint, HighXPrint, HighXPrint, thời trang cặp đôi, quà tặng cặp đôi">
+  <meta name="author" content="CÔNG TY TNHH HIGHXPRINT">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <link rel="canonical" href="https://highxprint.com/en/couple-t-shirts">
+
+  <meta property="og:locale" content="en_US">
+  <meta property="og:site_name" content="HighXPrint">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Couple T-shirts, embroidered &amp; printed | HighXPrint">
+  <meta property="og:description" content="Oversize cotton 250GSM couple T-shirts by HighXPrint, embroidered or printed in matching pairs, sizes XS to XL. Free delivery in Vietnam from 2 shirts.">
+  <meta property="og:url" content="https://highxprint.com/en/couple-t-shirts">
+  <meta property="og:image" content="https://highxprint.com/social-preview.jpg">
+  <meta property="og:image:secure_url" content="https://highxprint.com/social-preview.jpg">
+  <meta property="og:image:alt" content="Couple T-shirts, embroidered &amp; printed | HighXPrint – HighXPrint">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Couple T-shirts, embroidered &amp; printed | HighXPrint">
+  <meta name="twitter:description" content="Oversize cotton 250GSM couple T-shirts by HighXPrint, embroidered or printed in matching pairs, sizes XS to XL. Free delivery in Vietnam from 2 shirts.">
+  <meta name="twitter:image" content="https://highxprint.com/social-preview.jpg">
+
+  <title>Couple T-shirts, embroidered &amp; printed | HighXPrint</title>
+  <link rel="icon" href="/favicon-32x32.png?v=20261213" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon-16x16.png?v=20261213" type="image/png" sizes="16x16">
+  <link rel="shortcut icon" href="/favicon.ico?v=20261213">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261213" sizes="180x180">
+  <link rel="manifest" href="/site.webmanifest">
+
+  <script id="highxprint-structured-data" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://highxprint.com/#website","url":"https://highxprint.com/","name":"HighXPrint","alternateName":["HighXPrint","HighXPrint"],"inLanguage":"vi-VN"},{"@type":["Organization","OnlineStore"],"@id":"https://highxprint.com/#organization","name":"HighXPrint","legalName":"CÔNG TY TNHH HIGHXPRINT","url":"https://highxprint.com/","logo":"https://highxprint.com/LOGO.png","image":"https://highxprint.com/social-preview.jpg","taxID":"1801822123","telephone":"+84349626007","email":"support@highxprint.com","address":{"@type":"PostalAddress","streetAddress":"C60, đường 30/4","addressLocality":"Ninh Kiều","addressRegion":"Cần Thơ","addressCountry":"VN"},"sameAs":["https://www.facebook.com/highxprint","https://www.instagram.com/highxprint/","https://www.tiktok.com/@highxprint"],"contactPoint":{"@type":"ContactPoint","contactType":"customer service","telephone":"+84349626007","email":"support@highxprint.com","areaServed":"VN","availableLanguage":["Vietnamese"]}},{"@type":"WebPage","@id":"https://highxprint.com/en/couple-t-shirts#webpage","url":"https://highxprint.com/en/couple-t-shirts","name":"Couple T-shirts, embroidered & printed | HighXPrint","isPartOf":{"@id":"https://highxprint.com/#website"},"about":{"@id":"https://highxprint.com/#organization"},"primaryImageOfPage":"https://highxprint.com/social-preview.jpg","inLanguage":"vi-VN"}]}</script>
+  <script type="module" crossorigin src="/assets/main-CJTZnUds.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="modulepreload" crossorigin href="/assets/products-Da04JB0p.js">
+  <link rel="modulepreload" crossorigin href="/assets/api-CvLsxWr8.js">
+  <link rel="modulepreload" crossorigin href="/assets/history-BpBFYiK4.js">
+  <link rel="modulepreload" crossorigin href="/assets/browserDetection-tx0dBNE5.js">
+  <link rel="modulepreload" crossorigin href="/assets/analytics-GzF1AJMp.js">
+  <link rel="modulepreload" crossorigin href="/assets/constants-FT6qEUj7.js">
+  <link rel="modulepreload" crossorigin href="/assets/shipping-4X1upBcr.js">
+  <link rel="modulepreload" crossorigin href="/assets/cart-store-CYY0128z.js">
+  <link rel="modulepreload" crossorigin href="/assets/imageUrl-BZPVWY54.js">
+  <link rel="modulepreload" crossorigin href="/assets/site-Cf6v1msf.js">
+  <link rel="modulepreload" crossorigin href="/assets/socialHandoff-GrbetUzq.js">
+  <link rel="modulepreload" crossorigin href="/assets/routes-D6XG1ZF3.js">
+  <link rel="modulepreload" crossorigin href="/assets/preload-helper-BLdHbfdN.js">
+  <link rel="modulepreload" crossorigin href="/assets/layout-B_KkCq-O.js">
+  <link rel="modulepreload" crossorigin href="/assets/escape-Cff9jkNl.js">
+  <link rel="modulepreload" crossorigin href="/assets/product-card-MiDTYTw-.js">
+  <link rel="modulepreload" crossorigin href="/assets/products-ui-BkOEmym3.js">
+  <link rel="modulepreload" crossorigin href="/assets/category-D16ce7nU.js">
+  <link rel="modulepreload" crossorigin href="/assets/size-Bou9eYDS.js">
+  <link rel="modulepreload" crossorigin href="/assets/seo-BqePMvHQ.js">
+  <link rel="modulepreload" crossorigin href="/assets/performanceMode-DPnyGZTy.js">
+  <link rel="modulepreload" crossorigin href="/assets/productPreloadRegistry-DP4pE92i.js">
+  <link rel="modulepreload" crossorigin href="/assets/personalization-BYG-ECav.js">
+  <link rel="modulepreload" crossorigin href="/assets/embroidery-date-CpfWhTy7.js">
+  <link rel="modulepreload" crossorigin href="/assets/date-entry-1SknYpe9.js">
+  <link rel="modulepreload" crossorigin href="/assets/personalization-SvyZiai7.js">
+  <link rel="modulepreload" crossorigin href="/assets/cart-share-DuBrUsWh.js">
+  <link rel="modulepreload" crossorigin href="/assets/shop-Z_2zOPAp.js">
+  <link rel="stylesheet" crossorigin href="/assets/layout-DeIQ2dF4.css">
+  <link rel="stylesheet" crossorigin href="/assets/storefront-chat-trigger-BvmPHXQ9.css">
+  <link rel="stylesheet" crossorigin href="/assets/personalization-xIk1iu0H.css">
+  <link rel="stylesheet" crossorigin href="/assets/main-CvIu3qIW.css">
+  <link rel="stylesheet" crossorigin href="/assets/seo-performance-Dqi0FZpr.css">
+  <link rel="stylesheet" crossorigin href="/assets/custom-shirt-DjeoZtHJ.css">
+  <link rel="alternate" hreflang="vi" href="https://highxprint.com/ao-thun-doi">
+  <link rel="alternate" hreflang="en" href="https://highxprint.com/en/couple-t-shirts">
+  <link rel="alternate" hreflang="x-default" href="https://highxprint.com/ao-thun-doi">
+</head>
+
+<body>
+  <div id="app-shell">
+    
+    <div class="store-top-announcement" style="background:#8d2a2c;color:#fff;font-size:10px;padding:6px 14px;text-align:center;font-weight:500;line-height:1.4">
+      <span><b>FREE DELIVERY</b> anywhere in Vietnam for orders from <strong>2 shirts</strong> · 15-day home size exchange on ready-made shirts</span>
+    </div>
+    <header class="store-topbar">
+      <a class="store-brand" href="/en" aria-label="HighXPrint home">
+        <span class="store-brand-mark"><img src="/LOGO.png?v=20261213" alt="HighXPrint – ÁO ĐÔI · ÁO IN TÊN" decoding="async" width="138" height="54"></span>
+        <span class="store-brand-copy"><b>HighXPrint</b><span>ÁO ĐÔI · ÁO IN TÊN</span></span>
+      </a>
+      <nav class="store-desktop-nav" aria-label="Main navigation"><a class="store-desktop-nav-link" href="/en">Home</a><a class="store-desktop-nav-link" href="/en/shop">Shop</a><a class="store-desktop-nav-link active" href="/en/couple-t-shirts">T-shirts</a><a class="store-desktop-nav-link" href="/en/couple-sweaters-hoodies">Sweaters</a><a class="store-desktop-nav-link" href="/en/size-guide">Size guide</a></nav>
+      <div class="store-header-actions">
+        <a class="store-lang-btn" href="/ao-thun-doi" hreflang="vi" lang="vi" aria-label="Xem bằng tiếng Việt">🇻🇳 <span class="store-lang-code">VI</span></a>
+      </div>
+    </header>
+    <main class="main-content" id="page-content">
+    <div class="store-page store-shop-page en-page" data-ssr-page="en-shop" lang="en">
+      <div class="store-page-heading">
+        <span class="store-eyebrow store-eyebrow-light">HighXPrint collection</span>
+        <h1>Couple T-shirts</h1>
+        <p>Oversize couple T-shirts in thick 250GSM cotton, embroidered or printed as a matching pair for the two of you. Each design comes in several colours and sizes XS to XL; the size guide helps you choose by height and weight.</p>
+      </div>
+      <div class="store-shop-toolbar"><span>40 products</span></div>
+      <div class="store-product-grid">
+    <article class="store-product-card" data-id="701">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-ky-tu-yeu-thuong" aria-label="View HighXPrint Embroidered Love Letters Couple T-Shirt">
+          <img src="/img/eb/eb1ffa61f118d5d4af3f-640.webp" srcset="/img/eb/eb1ffa61f118d5d4af3f-320.webp 320w, /img/eb/eb1ffa61f118d5d4af3f-480.webp 480w, /img/eb/eb1ffa61f118d5d4af3f-640.webp 640w, /img/eb/eb1ffa61f118d5d4af3f-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered Love Letters Couple T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-ky-tu-yeu-thuong">HighXPrint Embroidered Love Letters Couple T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="746">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-manh-ghep-yeu-thuong" aria-label="View HighXPrint Embroidered Puzzle of Love T-Shirt">
+          <img src="/img/5d/5dc2b88398fc3bc2bb89-640.webp" srcset="/img/5d/5dc2b88398fc3bc2bb89-320.webp 320w, /img/5d/5dc2b88398fc3bc2bb89-480.webp 480w, /img/5d/5dc2b88398fc3bc2bb89-640.webp 640w, /img/5d/5dc2b88398fc3bc2bb89-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered Puzzle of Love T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-manh-ghep-yeu-thuong">HighXPrint Embroidered Puzzle of Love T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="718">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-tho-cao-v-2" aria-label="View HighXPrint Embroidered Rabbit &amp; Fox V.2 T-shirt">
+          <img src="/img/e0/e0329ce41855c58c702a-640.webp" srcset="/img/e0/e0329ce41855c58c702a-320.webp 320w, /img/e0/e0329ce41855c58c702a-480.webp 480w, /img/e0/e0329ce41855c58c702a-640.webp 640w, /img/e0/e0329ce41855c58c702a-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered Rabbit &amp; Fox V.2 T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-tho-cao-v-2">HighXPrint Embroidered Rabbit &amp; Fox V.2 T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="749">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-love-you-miss-you" aria-label="View HighXPrint Embroidered LOVE YOU MISS YOU T-shirt">
+          <img src="/img/1a/1a1d90a9e1c6ab5827b9-640.webp" srcset="/img/1a/1a1d90a9e1c6ab5827b9-320.webp 320w, /img/1a/1a1d90a9e1c6ab5827b9-480.webp 480w, /img/1a/1a1d90a9e1c6ab5827b9-640.webp 640w, /img/1a/1a1d90a9e1c6ab5827b9-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered LOVE YOU MISS YOU T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-love-you-miss-you">HighXPrint Embroidered LOVE YOU MISS YOU T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="772">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-manifest-love" aria-label="View HighXPrint MANIFEST LOVE Embroidered T-shirt">
+          <img src="/img/30/30d203cdc171b7f7b1e9-640.webp" srcset="/img/30/30d203cdc171b7f7b1e9-320.webp 320w, /img/30/30d203cdc171b7f7b1e9-480.webp 480w, /img/30/30d203cdc171b7f7b1e9-640.webp 640w, /img/30/30d203cdc171b7f7b1e9-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint MANIFEST LOVE Embroidered T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-manifest-love">HighXPrint MANIFEST LOVE Embroidered T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="751">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-love-letter" aria-label="View HighXPrint LOVE LETTER Embroidered T-shirt">
+          <img src="/img/36/3615eb0d6a3a88e024d5-640.webp" srcset="/img/36/3615eb0d6a3a88e024d5-320.webp 320w, /img/36/3615eb0d6a3a88e024d5-480.webp 480w, /img/36/3615eb0d6a3a88e024d5-640.webp 640w, /img/36/3615eb0d6a3a88e024d5-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint LOVE LETTER Embroidered T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-love-letter">HighXPrint LOVE LETTER Embroidered T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="719">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-fall-in-love" aria-label="View HighXPrint FALL IN LOVE Printed T-Shirt">
+          <img src="/img/68/68901d678d21ddaf9af6-640.webp" srcset="/img/68/68901d678d21ddaf9af6-320.webp 320w, /img/68/68901d678d21ddaf9af6-480.webp 480w, /img/68/68901d678d21ddaf9af6-640.webp 640w, /img/68/68901d678d21ddaf9af6-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint FALL IN LOVE Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-fall-in-love">HighXPrint FALL IN LOVE Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="717">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-tho-cao-v-2" aria-label="View HighXPrint Bunny &amp; Fox V.2 Printed T-Shirt">
+          <img src="/img/89/8905d2abc5f9967c2317-640.webp" srcset="/img/89/8905d2abc5f9967c2317-320.webp 320w, /img/89/8905d2abc5f9967c2317-480.webp 480w, /img/89/8905d2abc5f9967c2317-640.webp 640w, /img/89/8905d2abc5f9967c2317-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Bunny &amp; Fox V.2 Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-tho-cao-v-2">HighXPrint Bunny &amp; Fox V.2 Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="716">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-tho-cao-v-1" aria-label="View HighXPrint Bunny &amp; Fox V.1 Printed T-shirt">
+          <img src="/img/09/09515799ddb6b2703e18-640.webp" srcset="/img/09/09515799ddb6b2703e18-320.webp 320w, /img/09/09515799ddb6b2703e18-480.webp 480w, /img/09/09515799ddb6b2703e18-640.webp 640w, /img/09/09515799ddb6b2703e18-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Bunny &amp; Fox V.1 Printed T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-tho-cao-v-1">HighXPrint Bunny &amp; Fox V.1 Printed T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="739">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-nang-mua" aria-label="View HighXPrint Sun &amp; Rain Printed T-Shirt">
+          <img src="/img/22/220e8bf312a6264cc62d-640.webp" srcset="/img/22/220e8bf312a6264cc62d-320.webp 320w, /img/22/220e8bf312a6264cc62d-480.webp 480w, /img/22/220e8bf312a6264cc62d-640.webp 640w, /img/22/220e8bf312a6264cc62d-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Sun &amp; Rain Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-nang-mua">HighXPrint Sun &amp; Rain Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="740">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-romeo-juliet" aria-label="View HighXPrint ROMEO JULIET Printed T-Shirt">
+          <img src="/img/be/bee1d7fa44f88348d186-640.webp" srcset="/img/be/bee1d7fa44f88348d186-320.webp 320w, /img/be/bee1d7fa44f88348d186-480.webp 480w, /img/be/bee1d7fa44f88348d186-640.webp 640w, /img/be/bee1d7fa44f88348d186-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint ROMEO JULIET Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-romeo-juliet">HighXPrint ROMEO JULIET Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="738">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-no-cherish" aria-label="View HighXPrint Cherish Bow Printed Couple T-shirts">
+          <img src="/img/e4/e4145936c336f39e10ab-640.webp" srcset="/img/e4/e4145936c336f39e10ab-320.webp 320w, /img/e4/e4145936c336f39e10ab-480.webp 480w, /img/e4/e4145936c336f39e10ab-640.webp 640w, /img/e4/e4145936c336f39e10ab-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Cherish Bow Printed Couple T-shirts – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-no-cherish">HighXPrint Cherish Bow Printed Couple T-shirts</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="737">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-tho-ban-gau" aria-label="View HighXPrint Bunny Bear Shootout T-Shirt">
+          <img src="/img/e1/e1aac8bd4fbee5648360-640.webp" srcset="/img/e1/e1aac8bd4fbee5648360-320.webp 320w, /img/e1/e1aac8bd4fbee5648360-480.webp 480w, /img/e1/e1aac8bd4fbee5648360-640.webp 640w, /img/e1/e1aac8bd4fbee5648360-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Bunny Bear Shootout T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-tho-ban-gau">HighXPrint Bunny Bear Shootout T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="732">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-sen-boss" aria-label="View HighXPrint Printed T-shirt: Cat Boss &amp; Sen">
+          <img src="/img/d2/d27e2e752a662dd68b6d-640.webp" srcset="/img/d2/d27e2e752a662dd68b6d-320.webp 320w, /img/d2/d27e2e752a662dd68b6d-480.webp 480w, /img/d2/d27e2e752a662dd68b6d-640.webp 640w, /img/d2/d27e2e752a662dd68b6d-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Printed T-shirt: Cat Boss &amp; Sen – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-sen-boss">HighXPrint Printed T-shirt: Cat Boss &amp; Sen</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="724">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-i-love-you-me-too" aria-label="View HighXPrint I LOVE YOU ME TOO Printed T-Shirt">
+          <img src="/img/6d/6d03f1a9d0a10871005c-640.webp" srcset="/img/6d/6d03f1a9d0a10871005c-320.webp 320w, /img/6d/6d03f1a9d0a10871005c-480.webp 480w, /img/6d/6d03f1a9d0a10871005c-640.webp 640w, /img/6d/6d03f1a9d0a10871005c-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint I LOVE YOU ME TOO Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-i-love-you-me-too">HighXPrint I LOVE YOU ME TOO Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="725">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-cho-meo-tuyet" aria-label="View HighXPrint Snowy Dog &amp; Cat Printed T-Shirt">
+          <img src="/img/ae/ae47affed695d0cb97bd-640.webp" srcset="/img/ae/ae47affed695d0cb97bd-320.webp 320w, /img/ae/ae47affed695d0cb97bd-480.webp 480w, /img/ae/ae47affed695d0cb97bd-640.webp 640w, /img/ae/ae47affed695d0cb97bd-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Snowy Dog &amp; Cat Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-cho-meo-tuyet">HighXPrint Snowy Dog &amp; Cat Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="761">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-pixel-cat-fish" aria-label="View HighXPrint Pixel Cat &amp; Fish Embroidered T-Shirt">
+          <img src="/img/2f/2fcbc25767d458c5cb3b-640.webp" srcset="/img/2f/2fcbc25767d458c5cb3b-320.webp 320w, /img/2f/2fcbc25767d458c5cb3b-480.webp 480w, /img/2f/2fcbc25767d458c5cb3b-640.webp 640w, /img/2f/2fcbc25767d458c5cb3b-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Pixel Cat &amp; Fish Embroidered T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-pixel-cat-fish">HighXPrint Pixel Cat &amp; Fish Embroidered T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="723">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-tho-gau-biu" aria-label="View HighXPrint Embroidered BUNNY BEAR Couple T-shirts">
+          <img src="/img/6b/6b3e76f995311a702984-640.webp" srcset="/img/6b/6b3e76f995311a702984-320.webp 320w, /img/6b/6b3e76f995311a702984-480.webp 480w, /img/6b/6b3e76f995311a702984-640.webp 640w, /img/6b/6b3e76f995311a702984-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered BUNNY BEAR Couple T-shirts – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-tho-gau-biu">HighXPrint Embroidered BUNNY BEAR Couple T-shirts</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">205.000₫</span><span class="store-sale-badge">-16%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="722">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-nhip-tim-be-loved" aria-label="View HighXPrint Be Loved Embroidered Couple T-shirt">
+          <img src="/img/f9/f9d850c1ba690be678f4-640.webp" srcset="/img/f9/f9d850c1ba690be678f4-320.webp 320w, /img/f9/f9d850c1ba690be678f4-480.webp 480w, /img/f9/f9d850c1ba690be678f4-640.webp 640w, /img/f9/f9d850c1ba690be678f4-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Be Loved Embroidered Couple T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-nhip-tim-be-loved">HighXPrint Be Loved Embroidered Couple T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">205.000₫</span><span class="store-sale-badge">-16%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="708">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-ong-ba" aria-label="View HighXPrint Embroidered &#39;Him &amp; Her&#39; T-shirt">
+          <img src="/img/48/48120984d9b9265195f8-640.webp" srcset="/img/48/48120984d9b9265195f8-320.webp 320w, /img/48/48120984d9b9265195f8-480.webp 480w, /img/48/48120984d9b9265195f8-640.webp 640w, /img/48/48120984d9b9265195f8-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered &#39;Him &amp; Her&#39; T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-ong-ba">HighXPrint Embroidered &#39;Him &amp; Her&#39; T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="709">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-anh-beee" aria-label="View HighXPrint Embroidered T-shirt HIM &amp; BABE">
+          <img src="/img/c7/c7b6734b8a7eb30c48a4-640.webp" srcset="/img/c7/c7b6734b8a7eb30c48a4-320.webp 320w, /img/c7/c7b6734b8a7eb30c48a4-480.webp 480w, /img/c7/c7b6734b8a7eb30c48a4-640.webp 640w, /img/c7/c7b6734b8a7eb30c48a4-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered T-shirt HIM &amp; BABE – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-anh-beee">HighXPrint Embroidered T-shirt HIM &amp; BABE</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="714">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-form-oversize-tron-cotton-premium" aria-label="View HighXPrint Premium Cotton Oversize Plain T-Shirt">
+          <img src="/img/61/619573180cf44be1e1c3-640.webp" srcset="/img/61/619573180cf44be1e1c3-320.webp 320w, /img/61/619573180cf44be1e1c3-480.webp 480w, /img/61/619573180cf44be1e1c3-640.webp 640w, /img/61/619573180cf44be1e1c3-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Premium Cotton Oversize Plain T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-form-oversize-tron-cotton-premium">HighXPrint Premium Cotton Oversize Plain T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">165.000₫</span><span class="store-sale-badge">-33%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="726">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-cun-cheer" aria-label="View HighXPrint Embroidered Puppy Cheer T-shirt">
+          <img src="/img/59/593bf24c59f981080ac0-640.webp" srcset="/img/59/593bf24c59f981080ac0-320.webp 320w, /img/59/593bf24c59f981080ac0-480.webp 480w, /img/59/593bf24c59f981080ac0-640.webp 640w, /img/59/593bf24c59f981080ac0-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered Puppy Cheer T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-cun-cheer">HighXPrint Embroidered Puppy Cheer T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">205.000₫</span><span class="store-sale-badge">-16%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="755">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-perfect-happiness" aria-label="View HighXPrint PERFECT HAPPINESS Printed T-Shirt">
+          <img src="/img/14/1455b092f236fac3efea-640.webp" srcset="/img/14/1455b092f236fac3efea-320.webp 320w, /img/14/1455b092f236fac3efea-480.webp 480w, /img/14/1455b092f236fac3efea-640.webp 640w, /img/14/1455b092f236fac3efea-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint PERFECT HAPPINESS Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-perfect-happiness">HighXPrint PERFECT HAPPINESS Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="711">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-yeu-em-be" aria-label="View HighXPrint T-shirt Embroidered &#39;Baby&#39; &amp; &#39;Love Baby&#39;">
+          <img src="/img/32/323b8084dfeee263f845-640.webp" srcset="/img/32/323b8084dfeee263f845-320.webp 320w, /img/32/323b8084dfeee263f845-480.webp 480w, /img/32/323b8084dfeee263f845-640.webp 640w, /img/32/323b8084dfeee263f845-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint T-shirt Embroidered &#39;Baby&#39; &amp; &#39;Love Baby&#39; – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-yeu-em-be">HighXPrint T-shirt Embroidered &#39;Baby&#39; &amp; &#39;Love Baby&#39;</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="712">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-gau-ban-na" aria-label="View HighXPrint T-shirt with Sling-Shooting Bear Print">
+          <img src="/img/2f/2f4f9c1d7266b2977bd0-640.webp" srcset="/img/2f/2f4f9c1d7266b2977bd0-320.webp 320w, /img/2f/2f4f9c1d7266b2977bd0-480.webp 480w, /img/2f/2f4f9c1d7266b2977bd0-640.webp 640w, /img/2f/2f4f9c1d7266b2977bd0-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint T-shirt with Sling-Shooting Bear Print – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-gau-ban-na">HighXPrint T-shirt with Sling-Shooting Bear Print</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="704">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-capybara" aria-label="View HighXPrint Embroidered CAPYBARA T-Shirt">
+          <img src="/img/8d/8d3f8f7d28832c303d8b-640.webp" srcset="/img/8d/8d3f8f7d28832c303d8b-320.webp 320w, /img/8d/8d3f8f7d28832c303d8b-480.webp 480w, /img/8d/8d3f8f7d28832c303d8b-640.webp 640w, /img/8d/8d3f8f7d28832c303d8b-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered CAPYBARA T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-capybara">HighXPrint Embroidered CAPYBARA T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">205.000₫</span><span class="store-sale-badge">-16%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="705">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-mat-troi-mat-trang" aria-label="View HighXPrint Sun &amp; Moon Embroidered T-shirt">
+          <img src="/img/e7/e735325716a55c7a96ee-640.webp" srcset="/img/e7/e735325716a55c7a96ee-320.webp 320w, /img/e7/e735325716a55c7a96ee-480.webp 480w, /img/e7/e735325716a55c7a96ee-640.webp 640w, /img/e7/e735325716a55c7a96ee-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Sun &amp; Moon Embroidered T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-mat-troi-mat-trang">HighXPrint Sun &amp; Moon Embroidered T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">205.000₫</span><span class="store-sale-badge">-16%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="715">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-cho-meo-troi" aria-label="View HighXPrint T-shirt - Tied Dog &amp; Cat">
+          <img src="/img/33/33dd1ef84d084ed9cad4-640.webp" srcset="/img/33/33dd1ef84d084ed9cad4-320.webp 320w, /img/33/33dd1ef84d084ed9cad4-480.webp 480w, /img/33/33dd1ef84d084ed9cad4-640.webp 640w, /img/33/33dd1ef84d084ed9cad4-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint T-shirt - Tied Dog &amp; Cat – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-cho-meo-troi">HighXPrint T-shirt - Tied Dog &amp; Cat</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="753">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-boy-girl-biu" aria-label="View HighXPrint Embroidered BOY GIRL BIU T-shirt">
+          <img src="/img/65/65d272cd74bc6a81bf2a-640.webp" srcset="/img/65/65d272cd74bc6a81bf2a-320.webp 320w, /img/65/65d272cd74bc6a81bf2a-480.webp 480w, /img/65/65d272cd74bc6a81bf2a-640.webp 640w, /img/65/65d272cd74bc6a81bf2a-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered BOY GIRL BIU T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-boy-girl-biu">HighXPrint Embroidered BOY GIRL BIU T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="710">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-love-baby" aria-label="View HighXPrint LOVE BABY Embroidered T-shirt">
+          <img src="/img/00/00be2baa81e9b502efd9-640.webp" srcset="/img/00/00be2baa81e9b502efd9-320.webp 320w, /img/00/00be2baa81e9b502efd9-480.webp 480w, /img/00/00be2baa81e9b502efd9-640.webp 640w, /img/00/00be2baa81e9b502efd9-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint LOVE BABY Embroidered T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-love-baby">HighXPrint LOVE BABY Embroidered T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="752">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-tym-van-tay" aria-label="View HighXPrint T-shirt: Embroidered Fingerprint Heart">
+          <img src="/img/d9/d9fc6db4babcc37821d0-640.webp" srcset="/img/d9/d9fc6db4babcc37821d0-320.webp 320w, /img/d9/d9fc6db4babcc37821d0-480.webp 480w, /img/d9/d9fc6db4babcc37821d0-640.webp 640w, /img/d9/d9fc6db4babcc37821d0-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint T-shirt: Embroidered Fingerprint Heart – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-tym-van-tay">HighXPrint T-shirt: Embroidered Fingerprint Heart</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="706">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-tho-cao-v-3" aria-label="View HighXPrint Bunny &amp; Fox V.3 Printed T-Shirt">
+          <img src="/img/fe/fe621eba7a0b156c3885-640.webp" srcset="/img/fe/fe621eba7a0b156c3885-320.webp 320w, /img/fe/fe621eba7a0b156c3885-480.webp 480w, /img/fe/fe621eba7a0b156c3885-640.webp 640w, /img/fe/fe621eba7a0b156c3885-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Bunny &amp; Fox V.3 Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-tho-cao-v-3">HighXPrint Bunny &amp; Fox V.3 Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="747">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-lua-nuoc-v-4" aria-label="View HighXPrint Fire &amp; Water V.4 Printed T-Shirt">
+          <img src="/img/06/068d89f6377e3d530547-640.webp" srcset="/img/06/068d89f6377e3d530547-320.webp 320w, /img/06/068d89f6377e3d530547-480.webp 480w, /img/06/068d89f6377e3d530547-640.webp 640w, /img/06/068d89f6377e3d530547-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Fire &amp; Water V.4 Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-lua-nuoc-v-4">HighXPrint Fire &amp; Water V.4 Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="730">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-tym-keo-dan" aria-label="View HighXPrint Sticker TYM T-shirt">
+          <img src="/img/1c/1c172f983d40d48b1dea-640.webp" srcset="/img/1c/1c172f983d40d48b1dea-320.webp 320w, /img/1c/1c172f983d40d48b1dea-480.webp 480w, /img/1c/1c172f983d40d48b1dea-640.webp 640w, /img/1c/1c172f983d40d48b1dea-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Sticker TYM T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-tym-keo-dan">HighXPrint Sticker TYM T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="728">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-eternal-heart" aria-label="View HighXPrint ETERNAL HEART Printed T-Shirt">
+          <img src="/img/d4/d4a2cad2fb4bd9a42d01-640.webp" srcset="/img/d4/d4a2cad2fb4bd9a42d01-320.webp 320w, /img/d4/d4a2cad2fb4bd9a42d01-480.webp 480w, /img/d4/d4a2cad2fb4bd9a42d01-640.webp 640w, /img/d4/d4a2cad2fb4bd9a42d01-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint ETERNAL HEART Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-eternal-heart">HighXPrint ETERNAL HEART Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="756">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-la-co-tu-hao-la-nguoi-viet-nam" aria-label="View HighXPrint T-shirt Embroidered &#39;Proud to be Vietnamese&#39;">
+          <img src="/img/50/50f4efd110d51acd8be9-640.webp" srcset="/img/50/50f4efd110d51acd8be9-320.webp 320w, /img/50/50f4efd110d51acd8be9-480.webp 480w, /img/50/50f4efd110d51acd8be9-640.webp 640w, /img/50/50f4efd110d51acd8be9-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint T-shirt Embroidered &#39;Proud to be Vietnamese&#39; – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-la-co-tu-hao-la-nguoi-viet-nam">HighXPrint T-shirt Embroidered &#39;Proud to be Vietnamese&#39;</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">205.000₫</span><span class="store-sale-badge">-16%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="720">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-in-loopy-v-4" aria-label="View HighXPrint Loopy V.4 Printed T-Shirt">
+          <img src="/img/ff/ffe4068abf2febd8d3fc-640.webp" srcset="/img/ff/ffe4068abf2febd8d3fc-320.webp 320w, /img/ff/ffe4068abf2febd8d3fc-480.webp 480w, /img/ff/ffe4068abf2febd8d3fc-640.webp 640w, /img/ff/ffe4068abf2febd8d3fc-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Loopy V.4 Printed T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-in-loopy-v-4">HighXPrint Loopy V.4 Printed T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="764">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-cung-hoang-dao" aria-label="View HighXPrint Zodiac Embroidered T-Shirt">
+          <img src="/img/3e/3edfd60301ce39d343fa-640.webp" srcset="/img/3e/3edfd60301ce39d343fa-320.webp 320w, /img/3e/3edfd60301ce39d343fa-480.webp 480w, /img/3e/3edfd60301ce39d343fa-640.webp 640w, /img/3e/3edfd60301ce39d343fa-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Zodiac Embroidered T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-cung-hoang-dao">HighXPrint Zodiac Embroidered T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="765">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-sen-boss" aria-label="View HighXPrint Embroidered SEN BOSS T-shirt">
+          <img src="/img/91/91c3b8fc08a641499c51-640.webp" srcset="/img/91/91c3b8fc08a641499c51-320.webp 320w, /img/91/91c3b8fc08a641499c51-480.webp 480w, /img/91/91c3b8fc08a641499c51-640.webp 640w, /img/91/91c3b8fc08a641499c51-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered SEN BOSS T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-sen-boss">HighXPrint Embroidered SEN BOSS T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article></div>
+    </div></main>
+    
+    <footer class="store-desktop-footer">
+      <div class="store-desktop-footer-inner">
+        <div class="store-footer-brand">
+          <img src="/LOGO-light.png?v=20261213" alt="HighXPrint logo – ÁO ĐÔI · ÁO IN TÊN" loading="lazy" decoding="async" width="143" height="56">
+          <p>Couple T-shirts and small gifts that help you say "I love you" in your own way. Made and shipped in Vietnam.</p>
+        </div>
+        <div class="store-footer-column"><b>Shop</b><a href="/en/shop">All products</a><a href="/en/couple-t-shirts">Couple T-shirts</a><a href="/en/couple-sweaters-hoodies">Sweaters &amp; hoodies</a><a href="/en/embroidered-couple-shirts">Embroidered shirts</a><a href="/en/size-guide">Size guide</a></div>
+        <div class="store-footer-column"><b>Policies (in Vietnamese)</b><a href="/chinh-sach-doi-tra" hreflang="vi">Exchange &amp; warranty</a><a href="/chinh-sach-giao-hang" hreflang="vi">Delivery</a><a href="/chinh-sach-thanh-toan" hreflang="vi">Payment</a><a href="/chinh-sach-bao-mat" hreflang="vi">Privacy</a><a href="/dieu-khoan-giao-dich" hreflang="vi">Terms</a></div>
+        <div class="store-footer-column store-footer-contact">
+          <b>CÔNG TY TNHH HIGHXPRINT</b>
+          <span>Tax code: 1801822123</span>
+          <span>Head office: C60, đường 30/4, Phường Ninh Kiều, TP. Cần Thơ, Việt Nam</span>
+          <div class="store-footer-contact-links">
+            <a href="tel:0349626007">Phone: 0349 626 007</a>
+            <a href="mailto:support@highxprint.com">Email: support@highxprint.com</a>
+            <a href="https://ig.me/m/highxprint" target="_blank" rel="noopener noreferrer">Instagram chat</a>
+            <a href="/ao-thun-doi" hreflang="vi">Tiếng Việt</a>
+          </div>
+        </div>
+      </div>
+      <div class="store-desktop-footer-bottom">
+        <div class="store-desktop-footer-bottom-copy"><span>© 2026 HighXPrint®. All rights reserved.</span></div>
+      </div>
+    </footer>
+  </div>
+  <div id="google_translate_element" style="display:none"></div>
+  <script type="text/javascript">
+    function googleTranslateElementInit() {
+      new google.translate.TranslateElement({
+        pageLanguage: 'vi',
+        includedLanguages: 'en,zh-CN,th,km,ko,ja',
+        autoDisplay: false
+      }, 'google_translate_element');
+    }
+  </script>
+  <script type="text/javascript">
+    // Only for a visitor who picked another language (site-translator.ts sets the cookie and reloads). Loaded for everyone,
+    // its hidden spinner made the browser lay out and repaint every frame of every page.
+    if (/(?:^|;\s*)googtrans=\/[^;]+/.test(document.cookie)) {
+      var translateScript = document.createElement('script');
+      translateScript.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      translateScript.async = true;
+      document.body.appendChild(translateScript);
+    }
+  </script>
+  <script id="__HIGHXPRINT_SSR_STATE__" type="application/json">{"version":"1.0","route":"/en/shop","renderedAt":1797094986827}</script>
+</body>
+
+</html>

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <!-- Google tag (gtag.js): chỉ tải và gửi trên domain production; localhost, IP và subdomain khác làm bẩn số liệu GA4 -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    if (location.hostname === 'highxprint.com' || location.hostname === 'www.highxprint.com') {
+      var gtagScript = document.createElement('script');
+      gtagScript.async = true;
+      gtagScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-HDB06G37M8';
+      document.head.appendChild(gtagScript);
+      gtag('js', new Date());
+      // E-card ids (/ecd, /wtk) open a customer's gift page, and link tokens (?t=, ?token=) unlock forms:
+      // GA4 gets the address with them replaced. Other pages keep GA4's own page_location.
+      var gaRedact = function (href) {
+        try {
+          var u = new URL(href, location.origin);
+          u.pathname = u.pathname.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id').replace(/\/\d{20,}(?=\/|$)/g, '/:key');
+          ['t', 'token', 'access_token', 'order_access_token'].forEach(function (k) { if (u.searchParams.has(k)) u.searchParams.set(k, 'redacted'); });
+          return u.toString();
+        } catch (e) { return href; }
+      };
+      var gaConfig = {};
+      if (gaRedact(location.href) !== location.href) gaConfig.page_location = gaRedact(location.href);
+      if (document.referrer && gaRedact(document.referrer) !== document.referrer) gaConfig.page_referrer = gaRedact(document.referrer);
+      // Staff open highxprint.com/?hx_internal=1 once per device (=0 to undo); the "Internal Traffic" filter drops those hits.
+      try {
+        var internalFlag = new URLSearchParams(location.search).get('hx_internal');
+        if (internalFlag === '1') localStorage.setItem('hx_internal', '1');
+        if (internalFlag === '0') localStorage.removeItem('hx_internal');
+        if (localStorage.getItem('hx_internal') === '1') gaConfig.traffic_type = 'internal';
+      } catch (e) {}
+      // A short link (/s/code) sends its page_view from the router once the destination and campaign are known.
+      if (location.pathname.indexOf('/s/') === 0) gaConfig.send_page_view = false;
+      gtag('config', 'G-HDB06G37M8', gaConfig);
+      // A page_location set above would stick to later in-site navigations, so it follows every route change.
+      if (gaConfig.page_location) {
+        window.__gaRedact = gaRedact;
+        window.addEventListener('popstate', function () { gtag('set', 'page_location', gaRedact(location.href)); });
+      }
+      window.__urlRedact = gaRedact;
+    }
+  </script>
+  <!-- TikTok Pixel: hàng đợi ttq có ở mọi nơi để code gọi an toàn; script chỉ tải trên domain production.
+       Trang mở bằng e-card id hoặc link token không tải pixel (TikTok tự gửi URL trang, không che được). -->
+  <script>
+    !function (w, d, t) {
+      w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(
+var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=document.createElement("script")
+;n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
+      if ((location.hostname === 'highxprint.com' || location.hostname === 'www.highxprint.com')
+        && !(w.__urlRedact && w.__urlRedact(location.href) !== location.href)) {
+        w.__ttqLoaded = true;
+        // A TikTok ad click (?ttclid=) is kept before the router rewrites the address: the order sends it to TikTok's
+        // Events API from the server (analytics.ts adOrderContext). 30 days, replaced only by a new click.
+        try {
+          var ttclid = new URLSearchParams(location.search).get('ttclid');
+          if (ttclid && /^[A-Za-z0-9_.=-]{8,500}$/.test(ttclid)) {
+            d.cookie = 'hx_ttclid=' + encodeURIComponent(ttclid) + '; max-age=' + 30 * 86400 + '; path=/; domain=.highxprint.com; SameSite=Lax';
+            localStorage.setItem('hx_ttclid', ttclid);
+          }
+        } catch (e) {}
+        ttq.load('DB9KH6BC77U9F9PBAS8G');
+        if (location.pathname.indexOf('/s/') !== 0) ttq.page();
+      }
+    }(window, document, 'ttq');
+  </script>
+  <!-- Meta Pixel (dataset HIGHXPRINT_WEB 1429153838926109, BM HighXPrint Couple), same rules as the TikTok Pixel: production
+       domain only, no pixel on e-card id or link token pages. Order: keep fbclid as the _fbc cookie before the router
+       rewrites the address (/s/ short links), read the hashed matching data saved by analytics.ts (hx_meta_ids),
+       init with it, then PageView. Later pages of the single-page app are left to the pixel: it accepts one PageView per
+       load and sends the others itself on pushState/replaceState to a new address, so address cleanups go through
+       replaceUrlQuietly (utils/history.ts). Events: utils/analytics.ts;
+       PlaceOrder and Purchase also from the server (Conversions API, management modules/metaCapi). -->
+  <script>
+    (function (w, d) {
+      if ((location.hostname !== 'highxprint.com' && location.hostname !== 'www.highxprint.com')
+        || (w.__urlRedact && w.__urlRedact(location.href) !== location.href)) return;
+      try {
+        var fbclid = new URLSearchParams(location.search).get('fbclid');
+        if (fbclid) {
+          var m = d.cookie.match(/(?:^|; )_fbc=([^;]*)/);
+          var cur = m ? decodeURIComponent(m[1]) : '';
+          // Overwritten only by a new fbclid; its case is kept as Meta asks.
+          if (!cur || cur.split('.').pop() !== fbclid) {
+            var fbc = 'fb.1.' + Date.now() + '.' + fbclid;
+            d.cookie = '_fbc=' + fbc + '; max-age=' + 90 * 86400 + '; path=/; domain=.highxprint.com; SameSite=Lax';
+            localStorage.setItem('hx_fbc', fbc);
+          }
+        }
+      } catch (e) {}
+      var am = {};
+      try {
+        var ids = JSON.parse(localStorage.getItem('hx_meta_ids') || '{}');
+        ['em', 'ph', 'external_id'].forEach(function (k) { if (typeof ids[k] === 'string' && /^[a-f0-9]{64}$/.test(ids[k])) am[k] = ids[k]; });
+      } catch (e) {}
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+      n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+      n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+      t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(w,d,'script','https://connect.facebook.net/en_US/fbevents.js');
+      w.fbq('init', '1429153838926109', am);
+      if (location.pathname.indexOf('/s/') !== 0) w.fbq('track', 'PageView');
+    })(window, document);
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#8d2a2c">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="A heartbeat line runs across the chest with the phrase “be loved”: standing side by side, two heartbeats face each other. Design: Be Loved Version 1: the…">
+  <meta name="keywords" content="HighXPrint Be Loved Embroidered Couple T-shirt, couple shirts, matching t-shirts, HighXPrint">
+  <meta name="author" content="CÔNG TY TNHH HIGHXPRINT">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <link rel="canonical" href="https://highxprint.com/en/products/ao-thun-theu-nhip-tim-be-loved">
+
+  <meta property="og:locale" content="en_US">
+  <meta property="og:site_name" content="HighXPrint">
+  <meta property="og:type" content="product">
+  <meta property="og:title" content="HighXPrint Be Loved Embroidered Couple T-shirt">
+  <meta property="og:description" content="A heartbeat line runs across the chest with the phrase “be loved”: standing side by side, two heartbeats face each other. Design: Be Loved Version 1: the…">
+  <meta property="og:url" content="https://highxprint.com/en/products/ao-thun-theu-nhip-tim-be-loved">
+  <meta property="og:image" content="https://highxprint.com/api/products/website-images/9b3b5478-affb-4a9a-b8e3-12e9a1a92a76">
+  <meta property="og:image:secure_url" content="https://highxprint.com/api/products/website-images/9b3b5478-affb-4a9a-b8e3-12e9a1a92a76">
+  <meta property="og:image:alt" content="HighXPrint Be Loved Embroidered Couple T-shirt – HighXPrint">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HighXPrint Be Loved Embroidered Couple T-shirt">
+  <meta name="twitter:description" content="A heartbeat line runs across the chest with the phrase “be loved”: standing side by side, two heartbeats face each other. Design: Be Loved Version 1: the…">
+  <meta name="twitter:image" content="https://highxprint.com/api/products/website-images/9b3b5478-affb-4a9a-b8e3-12e9a1a92a76">
+
+  <title>HighXPrint Be Loved Embroidered Couple T-shirt</title>
+  <link rel="icon" href="/favicon-32x32.png?v=20261213" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon-16x16.png?v=20261213" type="image/png" sizes="16x16">
+  <link rel="shortcut icon" href="/favicon.ico?v=20261213">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261213" sizes="180x180">
+  <link rel="manifest" href="/site.webmanifest">
+
+  <script id="highxprint-structured-data" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Product","@id":"https://highxprint.com/en/products/ao-thun-theu-nhip-tim-be-loved#product","name":"HighXPrint Be Loved Embroidered Couple T-shirt","image":["https://highxprint.com/img/cd/cd9bb7637518c2777805-960.webp","https://highxprint.com/img/f9/f9d850c1ba690be678f4-720.webp"],"description":"A heartbeat line runs across the chest with the phrase “be loved”: standing side by side, two heartbeats face each other. Design: Be Loved Version 1: the phrase “be loved” followed by the heartbeat. Be Loved Version 2: the heartbeat followed by the phrase “be loved”. Fine red thread embroidery on the chest, plain back. Colors, material and size: Each version comes in 3 colors: White, Black, Beige. Material: 250GSM cotton, wide and long oversize fit. Sizes XS to XL based on weight; check the size chart or use Size Advice. Suggestion: Fine, minimalist embroidery; perfect for couples who prefer a subtle style.","sku":"722","category":"Áo thun","brand":{"@type":"Brand","name":"HighXPrint"},"offers":{"@type":"Offer","url":"https://highxprint.com/en/products/ao-thun-theu-nhip-tim-be-loved","priceCurrency":"VND","price":205000,"availability":"https://schema.org/InStock","itemCondition":"https://schema.org/NewCondition","seller":{"@type":"Organization","name":"CÔNG TY TNHH HIGHXPRINT"},"shippingDetails":{"@type":"OfferShippingDetails","shippingRate":{"@type":"MonetaryAmount","value":20000,"currency":"VND"},"shippingDestination":{"@type":"DefinedRegion","addressCountry":"VN"},"deliveryTime":{"@type":"ShippingDeliveryTime","handlingTime":{"@type":"QuantitativeValue","minValue":0,"maxValue":0,"unitCode":"DAY"},"transitTime":{"@type":"QuantitativeValue","minValue":2,"maxValue":5,"unitCode":"DAY"}}},"hasMerchantReturnPolicy":{"@type":"MerchantReturnPolicy","applicableCountry":"VN","returnPolicyCategory":"https://schema.org/MerchantReturnFiniteReturnWindow","merchantReturnDays":15,"returnMethod":"https://schema.org/ReturnByMail","refundType":"https://schema.org/ExchangeRefund","returnFees":"https://schema.org/ReturnFeesCustomerResponsibility"}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://highxprint.com/en"},{"@type":"ListItem","position":2,"name":"Shop","item":"https://highxprint.com/en/shop"},{"@type":"ListItem","position":3,"name":"HighXPrint Be Loved Embroidered Couple T-shirt","item":"https://highxprint.com/en/products/ao-thun-theu-nhip-tim-be-loved"}]}]}</script>
+  <script type="module" crossorigin src="/assets/main-CJTZnUds.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="modulepreload" crossorigin href="/assets/products-Da04JB0p.js">
+  <link rel="modulepreload" crossorigin href="/assets/api-CvLsxWr8.js">
+  <link rel="modulepreload" crossorigin href="/assets/history-BpBFYiK4.js">
+  <link rel="modulepreload" crossorigin href="/assets/browserDetection-tx0dBNE5.js">
+  <link rel="modulepreload" crossorigin href="/assets/analytics-GzF1AJMp.js">
+  <link rel="modulepreload" crossorigin href="/assets/constants-FT6qEUj7.js">
+  <link rel="modulepreload" crossorigin href="/assets/shipping-4X1upBcr.js">
+  <link rel="modulepreload" crossorigin href="/assets/cart-store-CYY0128z.js">
+  <link rel="modulepreload" crossorigin href="/assets/imageUrl-BZPVWY54.js">
+  <link rel="modulepreload" crossorigin href="/assets/site-Cf6v1msf.js">
+  <link rel="modulepreload" crossorigin href="/assets/socialHandoff-GrbetUzq.js">
+  <link rel="modulepreload" crossorigin href="/assets/routes-D6XG1ZF3.js">
+  <link rel="modulepreload" crossorigin href="/assets/preload-helper-BLdHbfdN.js">
+  <link rel="modulepreload" crossorigin href="/assets/layout-B_KkCq-O.js">
+  <link rel="modulepreload" crossorigin href="/assets/escape-Cff9jkNl.js">
+  <link rel="modulepreload" crossorigin href="/assets/product-card-MiDTYTw-.js">
+  <link rel="modulepreload" crossorigin href="/assets/products-ui-BkOEmym3.js">
+  <link rel="modulepreload" crossorigin href="/assets/category-D16ce7nU.js">
+  <link rel="modulepreload" crossorigin href="/assets/size-Bou9eYDS.js">
+  <link rel="modulepreload" crossorigin href="/assets/seo-BqePMvHQ.js">
+  <link rel="modulepreload" crossorigin href="/assets/performanceMode-DPnyGZTy.js">
+  <link rel="modulepreload" crossorigin href="/assets/productPreloadRegistry-DP4pE92i.js">
+  <link rel="modulepreload" crossorigin href="/assets/personalization-BYG-ECav.js">
+  <link rel="modulepreload" crossorigin href="/assets/embroidery-date-CpfWhTy7.js">
+  <link rel="modulepreload" crossorigin href="/assets/date-entry-1SknYpe9.js">
+  <link rel="modulepreload" crossorigin href="/assets/personalization-SvyZiai7.js">
+  <link rel="modulepreload" crossorigin href="/assets/cart-share-DuBrUsWh.js">
+  <link rel="modulepreload" crossorigin href="/assets/shop-Z_2zOPAp.js">
+  <link rel="stylesheet" crossorigin href="/assets/layout-DeIQ2dF4.css">
+  <link rel="stylesheet" crossorigin href="/assets/storefront-chat-trigger-BvmPHXQ9.css">
+  <link rel="stylesheet" crossorigin href="/assets/personalization-xIk1iu0H.css">
+  <link rel="stylesheet" crossorigin href="/assets/main-CvIu3qIW.css">
+  <link rel="stylesheet" crossorigin href="/assets/seo-performance-Dqi0FZpr.css">
+  <link rel="stylesheet" crossorigin href="/assets/custom-shirt-DjeoZtHJ.css">
+  <link rel="alternate" hreflang="vi" href="https://highxprint.com/san-pham/ao-thun-theu-nhip-tim-be-loved">
+  <link rel="alternate" hreflang="en" href="https://highxprint.com/en/products/ao-thun-theu-nhip-tim-be-loved">
+  <link rel="alternate" hreflang="x-default" href="https://highxprint.com/san-pham/ao-thun-theu-nhip-tim-be-loved">
+  <link rel="stylesheet" crossorigin data-route-css="1" onerror="this.dataset.cssFailed='1'" href="/assets/product-BabLQWV_.css">
+  <link rel="stylesheet" crossorigin data-route-css="1" onerror="this.dataset.cssFailed='1'" href="/assets/policy-CNm-yAej.css">
+  <link rel="stylesheet" crossorigin data-route-css="1" onerror="this.dataset.cssFailed='1'" href="/assets/embroidery-mockup-j_f87kD3.css">
+  <link rel="stylesheet" crossorigin data-route-css="1" onerror="this.dataset.cssFailed='1'" href="/assets/product-personalization-steps-CPXyRzTs.css">
+</head>
+
+<body>
+  <div id="app-shell">
+    
+    <div class="store-top-announcement" style="background:#8d2a2c;color:#fff;font-size:10px;padding:6px 14px;text-align:center;font-weight:500;line-height:1.4">
+      <span><b>FREE DELIVERY</b> anywhere in Vietnam for orders from <strong>2 shirts</strong> · 15-day home size exchange on ready-made shirts</span>
+    </div>
+    <header class="store-topbar">
+      <a class="store-brand" href="/en" aria-label="HighXPrint home">
+        <span class="store-brand-mark"><img src="/LOGO.png?v=20261213" alt="HighXPrint – ÁO ĐÔI · ÁO IN TÊN" decoding="async" width="138" height="54"></span>
+        <span class="store-brand-copy"><b>HighXPrint</b><span>ÁO ĐÔI · ÁO IN TÊN</span></span>
+      </a>
+      <nav class="store-desktop-nav" aria-label="Main navigation"><a class="store-desktop-nav-link" href="/en">Home</a><a class="store-desktop-nav-link" href="/en/shop">Shop</a><a class="store-desktop-nav-link" href="/en/couple-t-shirts">T-shirts</a><a class="store-desktop-nav-link" href="/en/couple-sweaters-hoodies">Sweaters</a><a class="store-desktop-nav-link" href="/en/size-guide">Size guide</a></nav>
+      <div class="store-header-actions">
+        <a class="store-lang-btn" href="/san-pham/ao-thun-theu-nhip-tim-be-loved" hreflang="vi" lang="vi" aria-label="Xem bằng tiếng Việt">🇻🇳 <span class="store-lang-code">VI</span></a>
+      </div>
+    </header>
+    <main class="main-content" id="page-content">
+    <nav class="container pdp-breadcrumb" aria-label="Breadcrumb">
+      <ol><li><a href="/en">Home</a></li><li><a href="/en/shop">Shop</a></li><li aria-current="page">HighXPrint Be Loved Embroidered Couple T-shirt</li></ol>
+    </nav>
+    <div class="container product-detail en-page" data-ssr-page="en-product" data-product-id="722" lang="en">
+      <div class="product-gallery">
+        <div class="product-gallery-main">
+          <img src="/img/f9/f9d850c1ba690be678f4-720.webp" srcset="/img/f9/f9d850c1ba690be678f4-480.webp 480w, /img/f9/f9d850c1ba690be678f4-720.webp 720w" sizes="(max-width: 767px) 100vw, 50vw" alt="HighXPrint Be Loved Embroidered Couple T-shirt – HighXPrint" width="960" height="960" loading="eager" fetchpriority="high">
+        </div>
+        
+      </div>
+      <div class="product-summary">
+        <h1>HighXPrint Be Loved Embroidered Couple T-shirt</h1>
+        <p class="price-lg">205.000₫ <span class="store-old-price"><span class="store-old-price-num">245.000₫</span></span></p>
+        <p class="en-stock">In stock</p>
+        <p class="en-variant"><strong>Colours:</strong> Black, Beige, White</p>
+        <p class="en-variant"><strong>Sizes:</strong> XS, S, M, L, XL · <a href="/en/size-guide">size guide</a></p>
+        <div class="en-actions">
+          <a class="store-btn" href="/san-pham/ao-thun-theu-nhip-tim-be-loved" hreflang="vi">Order now</a>
+          <a class="store-btn store-btn-ghost" href="https://ig.me/m/highxprint" target="_blank" rel="noopener noreferrer">Ask us on Instagram</a>
+        </div>
+        <p class="en-note">Ordering continues on our Vietnamese product page: choose colour and size, then pay cash on delivery or by bank transfer. Delivery in Vietnam only.</p>
+        <div class="product-policy-line">
+          <ul>
+            <li><strong>Free delivery</strong> from 2 shirts</li>
+            <li><strong>15-day</strong> home size exchange</li><li><strong>Defects</strong> replaced free</li>
+          </ul>
+        </div>
+        <section class="product-description" aria-labelledby="en-description"><h2 id="en-description">About this design</h2><p>A heartbeat line runs across the chest with the phrase “be loved”: standing side by side, two heartbeats face each other.</p><h3>Design</h3><ul><li><strong>Be Loved Version 1:</strong> the phrase “be loved” followed by the heartbeat</li><li><strong>Be Loved Version 2:</strong> the heartbeat followed by the phrase “be loved”</li><li>Fine red thread embroidery on the chest, plain back</li></ul><h3>Colors, material and size</h3><ul><li>Each version comes in 3 colors: White, Black, Beige</li><li>Material: 250GSM cotton, wide and long oversize fit</li><li>Sizes XS to XL based on weight; check the size chart or use Size Advice</li></ul><h3>Suggestion</h3><p>Fine, minimalist embroidery; perfect for couples who prefer a subtle style.</p></section>
+      </div>
+    </div>
+    <section class="container pdp-related" aria-labelledby="en-related"><h2 id="en-related">You may also like</h2><div class="store-product-grid">
+    <article class="store-product-card" data-id="701">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-ky-tu-yeu-thuong" aria-label="View HighXPrint Embroidered Love Letters Couple T-Shirt">
+          <img src="/img/eb/eb1ffa61f118d5d4af3f-640.webp" srcset="/img/eb/eb1ffa61f118d5d4af3f-320.webp 320w, /img/eb/eb1ffa61f118d5d4af3f-480.webp 480w, /img/eb/eb1ffa61f118d5d4af3f-640.webp 640w, /img/eb/eb1ffa61f118d5d4af3f-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered Love Letters Couple T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-ky-tu-yeu-thuong">HighXPrint Embroidered Love Letters Couple T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="746">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-manh-ghep-yeu-thuong" aria-label="View HighXPrint Embroidered Puzzle of Love T-Shirt">
+          <img src="/img/5d/5dc2b88398fc3bc2bb89-640.webp" srcset="/img/5d/5dc2b88398fc3bc2bb89-320.webp 320w, /img/5d/5dc2b88398fc3bc2bb89-480.webp 480w, /img/5d/5dc2b88398fc3bc2bb89-640.webp 640w, /img/5d/5dc2b88398fc3bc2bb89-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered Puzzle of Love T-Shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-manh-ghep-yeu-thuong">HighXPrint Embroidered Puzzle of Love T-Shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="718">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-tho-cao-v-2" aria-label="View HighXPrint Embroidered Rabbit &amp; Fox V.2 T-shirt">
+          <img src="/img/e0/e0329ce41855c58c702a-640.webp" srcset="/img/e0/e0329ce41855c58c702a-320.webp 320w, /img/e0/e0329ce41855c58c702a-480.webp 480w, /img/e0/e0329ce41855c58c702a-640.webp 640w, /img/e0/e0329ce41855c58c702a-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered Rabbit &amp; Fox V.2 T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-tho-cao-v-2">HighXPrint Embroidered Rabbit &amp; Fox V.2 T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article>
+    <article class="store-product-card" data-id="749">
+      <div class="store-product-visual">
+        <a href="/en/products/ao-thun-theu-love-you-miss-you" aria-label="View HighXPrint Embroidered LOVE YOU MISS YOU T-shirt">
+          <img src="/img/1a/1a1d90a9e1c6ab5827b9-640.webp" srcset="/img/1a/1a1d90a9e1c6ab5827b9-320.webp 320w, /img/1a/1a1d90a9e1c6ab5827b9-480.webp 480w, /img/1a/1a1d90a9e1c6ab5827b9-640.webp 640w, /img/1a/1a1d90a9e1c6ab5827b9-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="HighXPrint Embroidered LOVE YOU MISS YOU T-shirt – HighXPrint" loading="lazy" decoding="async" width="360" height="400">
+        </a>
+        <div class="store-product-badges"><span class="store-product-tag">Couple T-shirt</span></div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/en/products/ao-thun-theu-love-you-miss-you">HighXPrint Embroidered LOVE YOU MISS YOU T-shirt</a></h3>
+        <div class="store-price-row"><div><div class="store-price-line"><span class="store-price">195.000₫</span><span class="store-sale-badge">-20%</span></div></div></div>
+      </div>
+    </article></div></section></main>
+    
+    <footer class="store-desktop-footer">
+      <div class="store-desktop-footer-inner">
+        <div class="store-footer-brand">
+          <img src="/LOGO-light.png?v=20261213" alt="HighXPrint logo – ÁO ĐÔI · ÁO IN TÊN" loading="lazy" decoding="async" width="143" height="56">
+          <p>Couple T-shirts and small gifts that help you say "I love you" in your own way. Made and shipped in Vietnam.</p>
+        </div>
+        <div class="store-footer-column"><b>Shop</b><a href="/en/shop">All products</a><a href="/en/couple-t-shirts">Couple T-shirts</a><a href="/en/couple-sweaters-hoodies">Sweaters &amp; hoodies</a><a href="/en/embroidered-couple-shirts">Embroidered shirts</a><a href="/en/size-guide">Size guide</a></div>
+        <div class="store-footer-column"><b>Policies (in Vietnamese)</b><a href="/chinh-sach-doi-tra" hreflang="vi">Exchange &amp; warranty</a><a href="/chinh-sach-giao-hang" hreflang="vi">Delivery</a><a href="/chinh-sach-thanh-toan" hreflang="vi">Payment</a><a href="/chinh-sach-bao-mat" hreflang="vi">Privacy</a><a href="/dieu-khoan-giao-dich" hreflang="vi">Terms</a></div>
+        <div class="store-footer-column store-footer-contact">
+          <b>CÔNG TY TNHH HIGHXPRINT</b>
+          <span>Tax code: 1801822123</span>
+          <span>Head office: C60, đường 30/4, Phường Ninh Kiều, TP. Cần Thơ, Việt Nam</span>
+          <div class="store-footer-contact-links">
+            <a href="tel:0349626007">Phone: 0349 626 007</a>
+            <a href="mailto:support@highxprint.com">Email: support@highxprint.com</a>
+            <a href="https://ig.me/m/highxprint" target="_blank" rel="noopener noreferrer">Instagram chat</a>
+            <a href="/san-pham/ao-thun-theu-nhip-tim-be-loved" hreflang="vi">Tiếng Việt</a>
+          </div>
+        </div>
+      </div>
+      <div class="store-desktop-footer-bottom">
+        <div class="store-desktop-footer-bottom-copy"><span>© 2026 HighXPrint®. All rights reserved.</span></div>
+      </div>
+    </footer>
+  </div>
+  <div id="google_translate_element" style="display:none"></div>
+  <script type="text/javascript">
+    function googleTranslateElementInit() {
+      new google.translate.TranslateElement({
+        pageLanguage: 'vi',
+        includedLanguages: 'en,zh-CN,th,km,ko,ja',
+        autoDisplay: false
+      }, 'google_translate_element');
+    }
+  </script>
+  <script type="text/javascript">
+    // Only for a visitor who picked another language (site-translator.ts sets the cookie and reloads). Loaded for everyone,
+    // its hidden spinner made the browser lay out and repaint every frame of every page.
+    if (/(?:^|;\s*)googtrans=\/[^;]+/.test(document.cookie)) {
+      var translateScript = document.createElement('script');
+      translateScript.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      translateScript.async = true;
+      document.body.appendChild(translateScript);
+    }
+  </script>
+  <script id="__HIGHXPRINT_SSR_STATE__" type="application/json">{"version":"1.0","route":"/en/product","renderedAt":1797094988682}</script>
+</body>
+
+</html>

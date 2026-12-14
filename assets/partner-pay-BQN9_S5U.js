@@ -1,0 +1,30 @@
+import{n as e}from"./products-Da04JB0p.js";import{t}from"./history-BpBFYiK4.js";import{S as n}from"./analytics-GzF1AJMp.js";import{t as r}from"./html-BjDTmYCW.js";import{n as i,t as a}from"./orderPayment-DC9zS0kt.js";var o=`hx_partner_t`,s=`/images/highxprint-mascot.webp`,c=15e3,l=18e5,u=e=>{try{return e===void 0?sessionStorage.getItem(o)||``:(sessionStorage.setItem(o,e),e)}catch{return e||``}},d=class extends Error{transient;constructor(e,t){super(e),this.transient=t}};async function f(e){let t;try{t=await fetch(`/api/orders/partner`,{method:`POST`,headers:{"Content-Type":`application/json`},body:JSON.stringify({token:e}),cache:`no-store`})}catch{throw new d(`Mạng đang chập chờn`,!0)}let n=await t.json().catch(()=>({}));if(!t.ok||n?.success===!1)throw new d(n?.error||`Link thanh toán không đúng hoặc đã hết hạn`,t.status===429||t.status>=500);let r=n;return r.state===`pending`&&r.expires_at&&Date.parse(r.expires_at)<=Date.now()&&(r.state=`closed`),r}var p=e=>e?/^https?:|^\//.test(e)?e:`/api/products/website-images/${encodeURIComponent(e)}`:`/LOGO.png`;function m(e){return`<div class="pp-items">${e.items.map(e=>`<div class="pp-item">
+      <img src="${r(p(e.image_url))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/LOGO.png'">
+      <span>${r(e.product_name)}${e.variant?`<small>${r(e.variant)}</small>`:``}</span><b>× ${e.quantity}</b>
+    </div>`).join(``)}</div>`}function h(t,o){let c=o.buyer_name,l=c?r(c):`Người ấy`;if(o.state===`paid`){t.innerHTML=`<main class="container content-page pp is-paid">
+      <img class="pp-mascot" src="${s}" alt="" width="96" height="96">
+      <p class="pp-eyebrow">BabyBank 💘</p>
+      <h1>Ting ting! Đã nhận đủ rồi 💖</h1>
+      <p class="pp-lede">Đơn của ${l} chạy rồi nha. Bạn là nhà tài trợ đáng yêu nhất hôm nay 🫶</p>
+      ${m(o)}
+      <p class="pp-cta"><a class="btn-primary" href="/cua-hang">Tới lượt bạn chọn quà cho người ấy</a></p>
+    </main>`;return}if(o.state===`closed`){t.innerHTML=`<main class="container content-page pp">
+      <img class="pp-mascot" src="${s}" alt="" width="96" height="96">
+      <p class="pp-eyebrow">BabyBank 💘</p>
+      <h1>Link này hết hạn rồi 🥲</h1>
+      <p class="pp-lede">Đơn ${r(o.order_code)} đã đóng. Nhắn ${l} đặt lại rồi gửi link mới nha, đừng chuyển tiền vào link cũ.</p>
+      <p class="pp-cta"><a class="btn-outline" href="/cua-hang">Ghé xem áo đôi HighXPrint</a></p>
+    </main>`;return}let u=i(o.expires_at),d=!_;t.innerHTML=`<main class="container content-page pp${d?` pp-sealed`:``}">
+    ${d?`<div class="pp-envelope"><div class="pp-env-art" aria-hidden="true"><i class="pp-env-flap"></i><i class="pp-env-seal">♥</i></div>
+      <p class="pp-eyebrow">Thiệp xin bao 💌</p><h1>${l} gửi bạn một tấm thiệp</h1>
+      <p class="pp-lede">Bên trong là món quà hai bạn sắp có, và một lời nhờ nho nhỏ.</p>
+      <p class="pp-cta"><button type="button" class="btn-primary" data-pp-open>Mở thiệp</button></p></div>`:``}
+    <img class="pp-mascot" src="${s}" alt="" width="96" height="96">
+    <p class="pp-eyebrow">BabyBank 💘</p>
+    <h1>${l} nhờ bạn thanh toán áo đôi nè</h1>
+    <p class="pp-lede">Người ta chọn xong hết rồi, phần của bạn chỉ là quét mã. Ting ting một cái là đơn chạy liền.</p>
+    ${m(o)}
+    <div class="pp-bill"><span>Hóa đơn tình yêu</span><b>${e(o.amount_due)}</b></div>
+    <div id="pp-payment">${a({...o.order,confirmation_expires_at:o.expires_at})}</div>
+    <p class="pp-note">Mã đơn ${r(o.order_code)}${u?` · link hiệu lực tới ${r(u)}`:``}. Quét xong để trang mở, HighXPrint báo liền khi nhận được tiền.</p>
+  </main>`,t.querySelector(`[data-pp-open]`)?.addEventListener(`click`,()=>{_=!0,t.querySelector(`.pp`)?.classList.add(`pp-opening`),window.setTimeout(()=>t.querySelector(`.pp`)?.classList.remove(`pp-sealed`),matchMedia(`(prefers-reduced-motion: reduce)`).matches?0:450),n(`partner_card_open`,{transaction_id:o.order_code})}),t.querySelectorAll(`.btn-refresh-payment`).forEach(e=>{e.removeAttribute(`onclick`),e.onclick=()=>{g()}})}var g=async()=>{},_=!1;async function v(e){let i=document.getElementById(`page-content`);if(!i)return;let a=e.get(`t`)||``;a&&(u(a),t(`/babybank`,null));let o=a||u();if(!o){i.innerHTML=`<main class="container content-page pp"><img class="pp-mascot" src="${s}" alt="" width="96" height="96"><h1>Link thanh toán bị thiếu mã 🤔</h1><p class="pp-lede">Bạn mở lại đúng link người ấy gửi giúp HighXPrint nha.</p></main>`;return}i.innerHTML=`<main class="container content-page pp"><p class="pp-lede">Đang mở hóa đơn tình yêu…</p></main>`;let p=null;for(let e=0;!p;e++)try{p=await f(o)}catch(t){let n=t instanceof d&&t.transient;if(!n||e>=3){i.innerHTML=n?`<main class="container content-page pp"><img class="pp-mascot" src="${s}" alt="" width="96" height="96"><h1>HighXPrint chưa mở được hóa đơn 🥲</h1><p class="pp-lede">${r(t.message)}. Bạn chờ một chút rồi bấm thử lại nha, link vẫn dùng được.</p><p class="pp-cta"><button type="button" class="btn-primary" data-pp-retry>Thử lại</button></p></main>`:`<main class="container content-page pp"><img class="pp-mascot" src="${s}" alt="" width="96" height="96"><h1>Link này không mở được 🥲</h1><p class="pp-lede">${r(t.message)}. Nhắn người gửi link kiểm tra lại giúp HighXPrint nha.</p></main>`,i.querySelector(`[data-pp-retry]`)?.addEventListener(`click`,()=>{v(new URLSearchParams)});return}await new Promise(t=>setTimeout(t,3e3*(e+1)))}let m=p;if(h(i,m),n(`partner_page_view`,{partner_state:m.state}),m.state!==`pending`)return;let _=Date.now(),y=0,b=()=>{window.clearInterval(y),document.removeEventListener(`visibilitychange`,x)};g=async()=>{if(!document.body.contains(i))return b();try{let e=await f(o);(e.state!==m.state||e.paid_amount!==m.paid_amount)&&(m=e,h(i,m),m.state===`paid`&&n(`partner_paid`,{transaction_id:m.order_code}))}catch{}m.state!==`pending`&&b()};let x=()=>{document.visibilityState===`visible`&&g()};document.addEventListener(`visibilitychange`,x),y=window.setInterval(()=>{Date.now()-_>l?window.clearInterval(y):document.visibilityState===`visible`&&g()},c)}export{v as renderPartnerPay};

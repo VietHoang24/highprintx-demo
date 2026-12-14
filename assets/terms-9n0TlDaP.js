@@ -1,0 +1,1 @@
+import{a as e}from"./policies-5hVe7KxR.js";import{t}from"./terms-BVj1qxZA.js";export{e as getTermsContentHtml,t as renderTerms};

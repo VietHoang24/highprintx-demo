@@ -1,0 +1,1 @@
+/* empty css                */import{l as e}from"./policies-5hVe7KxR.js";function t(){let t=document.getElementById(`page-content`);t&&(document.title=`Chính Sách Bảo Mật & Bảo Vệ Dữ Liệu Cá Nhân – HighXPrint`,t.querySelector(`[data-ssr-page="privacy"]`)||(t.innerHTML=e()))}export{t};

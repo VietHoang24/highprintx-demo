@@ -1,0 +1,1 @@
+var e=e=>`${(Math.round(e/100)/10).toLocaleString(`vi-VN`)}K`;function t(t){return t?.max&&t.max_one?{one:e(t.max_one),two:e(t.max)}:null}function n(e){let n=t(e);return n?`tối đa ${n.one} cho đơn 1 áo, ${n.two} cho đơn từ 2 áo`:``}export{n,t};

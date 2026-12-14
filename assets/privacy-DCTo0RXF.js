@@ -1,0 +1,1 @@
+import{r as e}from"./policies-5hVe7KxR.js";import{t}from"./privacy-UhKam9Fn.js";export{e as getPrivacyContentHtml,t as renderPrivacy};

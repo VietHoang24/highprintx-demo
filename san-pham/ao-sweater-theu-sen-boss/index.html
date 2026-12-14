@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <!-- Google tag (gtag.js): chỉ tải và gửi trên domain production; localhost, IP và subdomain khác làm bẩn số liệu GA4 -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    if (location.hostname === 'highxprint.com' || location.hostname === 'www.highxprint.com') {
+      var gtagScript = document.createElement('script');
+      gtagScript.async = true;
+      gtagScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-HDB06G37M8';
+      document.head.appendChild(gtagScript);
+      gtag('js', new Date());
+      // E-card ids (/ecd, /wtk) open a customer's gift page, and link tokens (?t=, ?token=) unlock forms:
+      // GA4 gets the address with them replaced. Other pages keep GA4's own page_location.
+      var gaRedact = function (href) {
+        try {
+          var u = new URL(href, location.origin);
+          u.pathname = u.pathname.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id').replace(/\/\d{20,}(?=\/|$)/g, '/:key');
+          ['t', 'token', 'access_token', 'order_access_token'].forEach(function (k) { if (u.searchParams.has(k)) u.searchParams.set(k, 'redacted'); });
+          return u.toString();
+        } catch (e) { return href; }
+      };
+      var gaConfig = {};
+      if (gaRedact(location.href) !== location.href) gaConfig.page_location = gaRedact(location.href);
+      if (document.referrer && gaRedact(document.referrer) !== document.referrer) gaConfig.page_referrer = gaRedact(document.referrer);
+      // Staff open highxprint.com/?hx_internal=1 once per device (=0 to undo); the "Internal Traffic" filter drops those hits.
+      try {
+        var internalFlag = new URLSearchParams(location.search).get('hx_internal');
+        if (internalFlag === '1') localStorage.setItem('hx_internal', '1');
+        if (internalFlag === '0') localStorage.removeItem('hx_internal');
+        if (localStorage.getItem('hx_internal') === '1') gaConfig.traffic_type = 'internal';
+      } catch (e) {}
+      // A short link (/s/code) sends its page_view from the router once the destination and campaign are known.
+      if (location.pathname.indexOf('/s/') === 0) gaConfig.send_page_view = false;
+      gtag('config', 'G-HDB06G37M8', gaConfig);
+      // A page_location set above would stick to later in-site navigations, so it follows every route change.
+      if (gaConfig.page_location) {
+        window.__gaRedact = gaRedact;
+        window.addEventListener('popstate', function () { gtag('set', 'page_location', gaRedact(location.href)); });
+      }
+      window.__urlRedact = gaRedact;
+    }
+  </script>
+  <!-- TikTok Pixel: hàng đợi ttq có ở mọi nơi để code gọi an toàn; script chỉ tải trên domain production.
+       Trang mở bằng e-card id hoặc link token không tải pixel (TikTok tự gửi URL trang, không che được). -->
+  <script>
+    !function (w, d, t) {
+      w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(
+var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=document.createElement("script")
+;n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
+      if ((location.hostname === 'highxprint.com' || location.hostname === 'www.highxprint.com')
+        && !(w.__urlRedact && w.__urlRedact(location.href) !== location.href)) {
+        w.__ttqLoaded = true;
+        // A TikTok ad click (?ttclid=) is kept before the router rewrites the address: the order sends it to TikTok's
+        // Events API from the server (analytics.ts adOrderContext). 30 days, replaced only by a new click.
+        try {
+          var ttclid = new URLSearchParams(location.search).get('ttclid');
+          if (ttclid && /^[A-Za-z0-9_.=-]{8,500}$/.test(ttclid)) {
+            d.cookie = 'hx_ttclid=' + encodeURIComponent(ttclid) + '; max-age=' + 30 * 86400 + '; path=/; domain=.highxprint.com; SameSite=Lax';
+            localStorage.setItem('hx_ttclid', ttclid);
+          }
+        } catch (e) {}
+        ttq.load('DB9KH6BC77U9F9PBAS8G');
+        if (location.pathname.indexOf('/s/') !== 0) ttq.page();
+      }
+    }(window, document, 'ttq');
+  </script>
+  <!-- Meta Pixel (dataset HIGHXPRINT_WEB 1429153838926109, BM HighXPrint Couple), same rules as the TikTok Pixel: production
+       domain only, no pixel on e-card id or link token pages. Order: keep fbclid as the _fbc cookie before the router
+       rewrites the address (/s/ short links), read the hashed matching data saved by analytics.ts (hx_meta_ids),
+       init with it, then PageView. Later pages of the single-page app are left to the pixel: it accepts one PageView per
+       load and sends the others itself on pushState/replaceState to a new address, so address cleanups go through
+       replaceUrlQuietly (utils/history.ts). Events: utils/analytics.ts;
+       PlaceOrder and Purchase also from the server (Conversions API, management modules/metaCapi). -->
+  <script>
+    (function (w, d) {
+      if ((location.hostname !== 'highxprint.com' && location.hostname !== 'www.highxprint.com')
+        || (w.__urlRedact && w.__urlRedact(location.href) !== location.href)) return;
+      try {
+        var fbclid = new URLSearchParams(location.search).get('fbclid');
+        if (fbclid) {
+          var m = d.cookie.match(/(?:^|; )_fbc=([^;]*)/);
+          var cur = m ? decodeURIComponent(m[1]) : '';
+          // Overwritten only by a new fbclid; its case is kept as Meta asks.
+          if (!cur || cur.split('.').pop() !== fbclid) {
+            var fbc = 'fb.1.' + Date.now() + '.' + fbclid;
+            d.cookie = '_fbc=' + fbc + '; max-age=' + 90 * 86400 + '; path=/; domain=.highxprint.com; SameSite=Lax';
+            localStorage.setItem('hx_fbc', fbc);
+          }
+        }
+      } catch (e) {}
+      var am = {};
+      try {
+        var ids = JSON.parse(localStorage.getItem('hx_meta_ids') || '{}');
+        ['em', 'ph', 'external_id'].forEach(function (k) { if (typeof ids[k] === 'string' && /^[a-f0-9]{64}$/.test(ids[k])) am[k] = ids[k]; });
+      } catch (e) {}
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+      n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+      n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+      t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(w,d,'script','https://connect.facebook.net/en_US/fbevents.js');
+      w.fbq('init', '1429153838926109', am);
+      if (location.pathname.indexOf('/s/') !== 0) w.fbq('track', 'PageView');
+    })(window, document);
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#8d2a2c">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Phiên bản sweater của cặp SEN BOSS: một bên là boss mèo, một bên là sen đang quạt mát cho boss. Thiết kế: Bản Boss: chú mèo màu kem mũm mĩm, chữ Boss bên…">
+  <meta name="keywords" content="Áo Sweater HIGHXPRINT thêu SEN BOSS, áo đôi, áo cặp đôi, áo thun, HighXPrint, HighXPrint">
+  <meta name="author" content="CÔNG TY TNHH HIGHXPRINT">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <link rel="canonical" href="https://highxprint.com/san-pham/ao-sweater-theu-sen-boss">
+
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:site_name" content="HighXPrint">
+  <meta property="og:type" content="product">
+  <meta property="og:title" content="Áo Sweater HIGHXPRINT thêu SEN BOSS | Áo đôi HighXPrint">
+  <meta property="og:description" content="Phiên bản sweater của cặp SEN BOSS: một bên là boss mèo, một bên là sen đang quạt mát cho boss. Thiết kế: Bản Boss: chú mèo màu kem mũm mĩm, chữ Boss bên…">
+  <meta property="og:url" content="https://highxprint.com/san-pham/ao-sweater-theu-sen-boss">
+  <meta property="og:image" content="https://highxprint.com/api/products/website-images/6fbf8b5c-d698-4e5f-9047-6d47e503dbd7">
+  <meta property="og:image:secure_url" content="https://highxprint.com/api/products/website-images/6fbf8b5c-d698-4e5f-9047-6d47e503dbd7">
+  <meta property="og:image:alt" content="Áo Sweater HIGHXPRINT thêu SEN BOSS | Áo đôi HighXPrint – HighXPrint">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Áo Sweater HIGHXPRINT thêu SEN BOSS | Áo đôi HighXPrint">
+  <meta name="twitter:description" content="Phiên bản sweater của cặp SEN BOSS: một bên là boss mèo, một bên là sen đang quạt mát cho boss. Thiết kế: Bản Boss: chú mèo màu kem mũm mĩm, chữ Boss bên…">
+  <meta name="twitter:image" content="https://highxprint.com/api/products/website-images/6fbf8b5c-d698-4e5f-9047-6d47e503dbd7">
+
+  <title>Áo Sweater HIGHXPRINT thêu SEN BOSS | Áo đôi HighXPrint</title>
+  <link rel="icon" href="/favicon-32x32.png?v=20261213" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon-16x16.png?v=20261213" type="image/png" sizes="16x16">
+  <link rel="shortcut icon" href="/favicon.ico?v=20261213">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261213" sizes="180x180">
+  <link rel="manifest" href="/site.webmanifest">
+
+  <script id="highxprint-structured-data" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Product","@id":"https://highxprint.com/san-pham/ao-sweater-theu-sen-boss#product","name":"Áo Sweater HIGHXPRINT thêu SEN BOSS","image":["https://highxprint.com/img/2a/2a96cc635b485ad08a50-720.webp","https://highxprint.com/img/13/13c20e7a7f4b6bc959ca-720.webp"],"description":"Phiên bản sweater của cặp SEN BOSS: một bên là boss mèo, một bên là sen đang quạt mát cho boss. Thiết kế: Bản Boss: chú mèo màu kem mũm mĩm, chữ Boss bên dưới. Bản Sen: chiếc quạt nhỏ đang quạt, chữ Sen bên dưới. Hình thêu ở ngực trái, mặt sau trơn. Màu, chất liệu và size: Mỗi bản có 2 màu: Xám, Đen. Chất liệu: cotton 350GSM, form rộng, tay dài. Size S đến XL theo cân nặng; xem bảng size hoặc dùng Tư vấn size. Gợi ý: Hợp với các cặp đôi nuôi mèo. Có cả áo thun in và áo thun thêu SEN BOSS để mặc đồng bộ quanh năm.","sku":"771","category":"Hoodie & Sweater","brand":{"@type":"Brand","name":"HighXPrint"},"offers":{"@type":"Offer","url":"https://highxprint.com/san-pham/ao-sweater-theu-sen-boss","priceCurrency":"VND","price":315000,"availability":"https://schema.org/InStock","itemCondition":"https://schema.org/NewCondition","seller":{"@type":"Organization","name":"CÔNG TY TNHH HIGHXPRINT"},"shippingDetails":{"@type":"OfferShippingDetails","shippingRate":{"@type":"MonetaryAmount","value":20000,"currency":"VND"},"shippingDestination":{"@type":"DefinedRegion","addressCountry":"VN"},"deliveryTime":{"@type":"ShippingDeliveryTime","handlingTime":{"@type":"QuantitativeValue","minValue":0,"maxValue":0,"unitCode":"DAY"},"transitTime":{"@type":"QuantitativeValue","minValue":2,"maxValue":5,"unitCode":"DAY"}}},"hasMerchantReturnPolicy":{"@type":"MerchantReturnPolicy","applicableCountry":"VN","returnPolicyCategory":"https://schema.org/MerchantReturnFiniteReturnWindow","merchantReturnDays":15,"returnMethod":"https://schema.org/ReturnByMail","refundType":"https://schema.org/ExchangeRefund","returnFees":"https://schema.org/ReturnFeesCustomerResponsibility"}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Trang chủ","item":"https://highxprint.com/"},{"@type":"ListItem","position":2,"name":"Hoodie & Sweater","item":"https://highxprint.com/sweater-hoodie-doi"},{"@type":"ListItem","position":3,"name":"Áo Sweater HIGHXPRINT thêu SEN BOSS","item":"https://highxprint.com/san-pham/ao-sweater-theu-sen-boss"}]}]}</script>
+  <script type="module" crossorigin src="/assets/main-CJTZnUds.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="modulepreload" crossorigin href="/assets/products-Da04JB0p.js">
+  <link rel="modulepreload" crossorigin href="/assets/api-CvLsxWr8.js">
+  <link rel="modulepreload" crossorigin href="/assets/history-BpBFYiK4.js">
+  <link rel="modulepreload" crossorigin href="/assets/browserDetection-tx0dBNE5.js">
+  <link rel="modulepreload" crossorigin href="/assets/analytics-GzF1AJMp.js">
+  <link rel="modulepreload" crossorigin href="/assets/constants-FT6qEUj7.js">
+  <link rel="modulepreload" crossorigin href="/assets/shipping-4X1upBcr.js">
+  <link rel="modulepreload" crossorigin href="/assets/cart-store-CYY0128z.js">
+  <link rel="modulepreload" crossorigin href="/assets/imageUrl-BZPVWY54.js">
+  <link rel="modulepreload" crossorigin href="/assets/site-Cf6v1msf.js">
+  <link rel="modulepreload" crossorigin href="/assets/socialHandoff-GrbetUzq.js">
+  <link rel="modulepreload" crossorigin href="/assets/routes-D6XG1ZF3.js">
+  <link rel="modulepreload" crossorigin href="/assets/preload-helper-BLdHbfdN.js">
+  <link rel="modulepreload" crossorigin href="/assets/layout-B_KkCq-O.js">
+  <link rel="modulepreload" crossorigin href="/assets/escape-Cff9jkNl.js">
+  <link rel="modulepreload" crossorigin href="/assets/product-card-MiDTYTw-.js">
+  <link rel="modulepreload" crossorigin href="/assets/products-ui-BkOEmym3.js">
+  <link rel="modulepreload" crossorigin href="/assets/category-D16ce7nU.js">
+  <link rel="modulepreload" crossorigin href="/assets/size-Bou9eYDS.js">
+  <link rel="modulepreload" crossorigin href="/assets/seo-BqePMvHQ.js">
+  <link rel="modulepreload" crossorigin href="/assets/performanceMode-DPnyGZTy.js">
+  <link rel="modulepreload" crossorigin href="/assets/productPreloadRegistry-DP4pE92i.js">
+  <link rel="modulepreload" crossorigin href="/assets/personalization-BYG-ECav.js">
+  <link rel="modulepreload" crossorigin href="/assets/embroidery-date-CpfWhTy7.js">
+  <link rel="modulepreload" crossorigin href="/assets/date-entry-1SknYpe9.js">
+  <link rel="modulepreload" crossorigin href="/assets/personalization-SvyZiai7.js">
+  <link rel="modulepreload" crossorigin href="/assets/cart-share-DuBrUsWh.js">
+  <link rel="modulepreload" crossorigin href="/assets/shop-Z_2zOPAp.js">
+  <link rel="stylesheet" crossorigin href="/assets/layout-DeIQ2dF4.css">
+  <link rel="stylesheet" crossorigin href="/assets/storefront-chat-trigger-BvmPHXQ9.css">
+  <link rel="stylesheet" crossorigin href="/assets/personalization-xIk1iu0H.css">
+  <link rel="stylesheet" crossorigin href="/assets/main-CvIu3qIW.css">
+  <link rel="stylesheet" crossorigin href="/assets/seo-performance-Dqi0FZpr.css">
+  <link rel="stylesheet" crossorigin href="/assets/custom-shirt-DjeoZtHJ.css">
+  <link rel="alternate" hreflang="vi" href="https://highxprint.com/san-pham/ao-sweater-theu-sen-boss">
+  <link rel="alternate" hreflang="en" href="https://highxprint.com/en/products/ao-sweater-theu-sen-boss">
+  <link rel="alternate" hreflang="x-default" href="https://highxprint.com/san-pham/ao-sweater-theu-sen-boss">
+  <link rel="stylesheet" crossorigin data-route-css="1" onerror="this.dataset.cssFailed='1'" href="/assets/product-BabLQWV_.css">
+  <link rel="stylesheet" crossorigin data-route-css="1" onerror="this.dataset.cssFailed='1'" href="/assets/policy-CNm-yAej.css">
+  <link rel="stylesheet" crossorigin data-route-css="1" onerror="this.dataset.cssFailed='1'" href="/assets/embroidery-mockup-j_f87kD3.css">
+  <link rel="stylesheet" crossorigin data-route-css="1" onerror="this.dataset.cssFailed='1'" href="/assets/product-personalization-steps-CPXyRzTs.css">
+  <link rel="preload" as="image" href="/img/2a/2a96cc635b485ad08a50-720.webp" imagesrcset="/img/2a/2a96cc635b485ad08a50-480.webp 480w, /img/2a/2a96cc635b485ad08a50-720.webp 720w" imagesizes="(max-width: 767px) 100vw, 50vw" fetchpriority="high">
+</head>
+
+<body>
+  <div id="app-shell">
+    
+    <div class="store-top-announcement" style="background:#8d2a2c;color:#fff;font-size:10px;padding:6px 14px;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500;line-height:1.4">
+      <span><b>FREE SHIP</b> toàn quốc cho <strong>đơn từ 2 áo</strong></span>
+      <a href="/chinh-sach-doi-tra" style="color:#ffe4e6;text-decoration:underline;font-weight:700;margin-left:4px">Chính sách bảo hành</a>
+    </div>
+    <header class="store-topbar">
+      <a class="store-brand" href="/" aria-label="Về trang chủ HighXPrint">
+        <span class="store-brand-mark"><img src="/LOGO.png?v=20261213" alt="HighXPrint – ÁO ĐÔI · ÁO IN TÊN" decoding="async" width="138" height="54" onerror="this.style.display='none'"></span>
+        <span class="store-brand-copy"><b>HighXPrint</b><span>ÁO ĐÔI · ÁO IN TÊN</span></span>
+      </a>
+      <nav class="store-desktop-nav" aria-label="Điều hướng desktop"><a class="store-desktop-nav-link" href="/" data-desktop-nav>Trang chủ</a><a class="store-desktop-nav-link active" href="/cua-hang" data-desktop-nav>Sản phẩm</a><a class="store-desktop-nav-link" href="/ao-doi-thiet-ke-rieng" data-desktop-nav>Áo custom</a><a class="store-desktop-nav-link" href="/tu-van-size" data-desktop-nav>Tư vấn size</a><a class="store-desktop-nav-link" href="/membership" data-desktop-nav>Membership</a></nav>
+      <div class="store-header-actions">
+        
+    <div class="store-lang-picker" data-store-lang-picker>
+      <button type="button" class="store-lang-btn" data-store-lang-toggle aria-label="Chọn ngôn ngữ website" aria-expanded="false">
+        <span class="store-lang-flag" data-store-current-flag>🇻🇳</span>
+        <span class="store-lang-code" data-store-current-code>VI</span>
+        <svg class="store-lang-arrow" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <ul class="store-lang-menu" data-store-lang-menu>
+        
+        <li>
+          <button type="button" class="store-lang-item is-active" data-site-lang="vi">
+            <span>🇻🇳</span>
+            Tiếng Việt
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="en">
+            <span>🇬🇧</span>
+            English
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="zh">
+            <span>🇨🇳</span>
+            中文 (简体)
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="th">
+            <span>🇹🇭</span>
+            ภาษาไทย
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="km">
+            <span>🇰🇭</span>
+            ភាសាខ្មែរ
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="ko">
+            <span>🇰🇷</span>
+            한국어
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="ja">
+            <span>🇯🇵</span>
+            日本語
+          </button>
+        </li>
+      
+      </ul>
+    </div>
+        <a class="store-icon-btn" href="/search" aria-label="Tìm kiếm"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>
+        <a class="store-icon-btn store-desktop-action" href="/login" aria-label="Tài khoản"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-4.2 3.8-6 7.5-6s6.3 1.8 7.5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>
+        <a class="store-icon-btn" href="/cart" aria-label="Giỏ hàng"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.7 5h2l1.6 9.1a2 2 0 0 0 2 1.7h7.8a2 2 0 0 0 2-1.6L20.3 8H6.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.4" cy="19" r="1.2" fill="currentColor"/><circle cx="17.2" cy="19" r="1.2" fill="currentColor"/></svg><span class="store-cart-count cart-count">0</span></a>
+      </div>
+    </header>
+    <main class="main-content" id="page-content">
+    <nav class="container pdp-breadcrumb" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="/">Trang chủ</a></li><li><a href="/sweater-hoodie-doi">Hoodie &amp; Sweater</a></li><li aria-current="page">Áo Sweater HIGHXPRINT thêu SEN BOSS</li>
+      </ol>
+    </nav>
+    <div class="container product-detail" data-ssr-page="product" data-product-id="771" data-product-slug="ao-sweater-theu-sen-boss">
+      <div class="product-gallery">
+        <div class="product-gallery-main" id="product-main-view" title="Nhấp để xem ảnh lớn" data-no-swipe>
+          <img id="main-product-img" src="/img/2a/2a96cc635b485ad08a50-720.webp" data-source-image="/img/2a/2a96cc635b485ad08a50-720.webp" srcset="/img/2a/2a96cc635b485ad08a50-480.webp 480w, /img/2a/2a96cc635b485ad08a50-720.webp 720w" sizes="(max-width: 767px) 100vw, 50vw" alt="Áo Sweater HIGHXPRINT thêu SEN BOSS – HighXPrint" width="960" height="960" loading="eager" decoding="async" fetchpriority="high" onerror="this.onerror=null; this.removeAttribute('srcset'); this.src='/api/products/website-images/afe82f6f-553d-4abd-95c2-58ae55565075?w=960&format=auto';">
+          <button type="button" class="gallery-nav-btn prev" id="gallery-prev-btn" aria-label="Ảnh trước" title="Ảnh trước" style="display:flex;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button type="button" class="gallery-nav-btn next" id="gallery-next-btn" aria-label="Ảnh kế tiếp" title="Ảnh kế tiếp" style="display:flex;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+        <div class="product-thumbnails-wrap" id="product-thumbnails" style="display:flex">
+          
+            <button type="button" class="product-thumb-item" data-thumb-id="cover" title="Ảnh bìa">
+              <img src="/img/13/13c20e7a7f4b6bc959ca-240.webp" alt="Áo Sweater HIGHXPRINT thêu SEN BOSS – Ảnh bìa" loading="lazy">
+              
+              <span class="product-thumb-tag">Ảnh bìa</span>
+            </button>
+          
+            <button type="button" class="product-thumb-item" data-thumb-id="cat-5" title="Chất liệu vải">
+              <img src="/img/ec/ec8998d9be3aa7f26734-240.webp" alt="Áo Sweater HIGHXPRINT thêu SEN BOSS – Chất liệu vải" loading="lazy">
+              
+              <span class="product-thumb-tag">Chất liệu vải</span>
+            </button>
+          
+        </div>
+      </div>
+
+      <div class="product-summary">
+        <h1>Áo Sweater HIGHXPRINT thêu SEN BOSS</h1>
+        <p class="price-lg" id="product-price-display">
+          315.000đ
+          <span class="store-old-price">
+  <span class="store-market-icons" title="Giá trên Shopee &amp; TikTok Shop" aria-label="Shopee &amp; TikTok">
+    <svg class="market-icon market-icon-shopee" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M19.46 7.7h-2.4c-.2-3.14-2.33-5.7-5.06-5.7s-4.86 2.56-5.06 5.7H4.54C3.69 7.7 3 8.39 3 9.24l1.24 11.21c.09.82.78 1.45 1.6 1.45h12.32c.82 0 1.51-.63 1.6-1.45L21 9.24c0-.85-.69-1.54-1.54-1.54zM12 3.8c1.78 0 3.23 1.75 3.44 3.9H8.56c.21-2.15 1.66-3.9 3.44-3.9zm2.46 12.18c-.68.4-1.53.6-2.46.6-1.1 0-1.95-.36-1.95-1.07 0-.74.65-1.03 1.76-1.37 1.67-.52 2.91-1.14 2.91-2.71 0-1.74-1.44-2.82-3.26-2.82-1.22 0-2.32.41-3.05.9l.62 1.65c.61-.39 1.45-.66 2.24-.66.97 0 1.55.43 1.55.99 0 .68-.62.97-1.63 1.33-1.72.6-3.04 1.25-3.04 2.83 0 1.83 1.58 2.94 3.55 2.94 1.27 0 2.37-.42 3.09-.9l-.68-1.71z"/></svg>
+    <svg class="market-icon market-icon-tiktok" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.5 6.3 6.3 0 0 0 1.86-4.5V9.48a8.31 8.31 0 0 0 4.91 1.6V7.63a4.85 4.85 0 0 1-1-.94z"/></svg>
+  </span><span class="store-old-price-num">325.000₫</span></span>
+        </p>
+        
+        <div id="stock-status" style="margin: 12px 0; font-size: 0.95em;" hidden>
+          
+        </div>
+
+        <!-- Mobile Shopee SKU Trigger (Visible only on mobile <900px) -->
+        <div class="pdp-mobile-sku-trigger" id="pdp-mobile-sku-trigger" role="button" tabindex="0" aria-label="Chọn phân loại hàng">
+          <div class="pdp-mobile-sku-trigger-left">
+            <span class="pdp-mobile-sku-trigger-label">Phân loại</span>
+            <span class="pdp-mobile-sku-trigger-val" id="pdp-sku-trigger-summary">
+              SWT- T.Boss · Đen · S (dưới 50kg)
+            </span>
+          </div>
+          <span class="pdp-mobile-sku-trigger-arrow" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </div>
+        <button type="button" class="pdp-mobile-size-consult" id="pdp-mobile-size-consult">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 8.7 8.7 21.3a2.12 2.12 0 0 1-3 0L2.7 18.3a2.12 2.12 0 0 1 0-3L15.3 2.7a2.12 2.12 0 0 1 3 0l3 3a2.12 2.12 0 0 1 0 3Z"/><path d="m14.5 5.5-2.5 2.5"/><path d="m11.5 8.5-2.5 2.5"/><path d="m8.5 11.5-2.5 2.5"/></svg>
+          <span>Chưa chắc size? <b>Tư vấn size</b> theo số đo</span>
+          <svg class="pdp-mobile-size-consult-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+
+        <!-- Selectors: Desktop in-flow / Mobile Bottom Sheet (70% screen height) -->
+        <div class="pdp-sheet-backdrop" id="pdp-sku-sheet-backdrop">
+          <div class="pdp-sheet-container" id="pdp-sku-sheet" role="dialog" aria-modal="true" aria-label="Chọn phân loại sản phẩm">
+            <!-- Mobile Sheet Header -->
+            <div class="pdp-sheet-header">
+              <div class="pdp-sheet-thumb">
+                <img id="pdp-sheet-thumb-img" src="/img/2a/2a96cc635b485ad08a50-240.webp" alt="Áo Sweater HIGHXPRINT thêu SEN BOSS – Đen">
+              </div>
+              <div class="pdp-sheet-header-info">
+                <div class="pdp-sheet-price" id="pdp-sheet-price">315.000đ</div>
+                <div class="pdp-sheet-stock" id="pdp-sheet-stock">Kho: 100</div>
+                <div class="pdp-sheet-variant-text" id="pdp-sheet-variant-text">
+                  Đã chọn: SWT- T.Boss · Đen · S (dưới 50kg)
+                </div>
+              </div>
+              <button type="button" class="pdp-sheet-close" id="pdp-sheet-close" aria-label="Đóng">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+
+            <!-- Sheet Body / Desktop Selectors -->
+            <div class="pdp-sheet-body">
+              
+      <p class="variant-label">Mẫu áo</p>
+      <div class="variant-options" id="models-container">
+        <button type="button" class="variant-btn model-btn active" data-model="SWT- T.Boss">SWT- T.Boss</button><button type="button" class="variant-btn model-btn" data-model="SWT- T.Sen">SWT- T.Sen</button>
+      </div>
+              
+      <p class="variant-label">Màu áo</p>
+      <div class="variant-options" id="colors-container" style="margin-bottom: 16px;">
+        <button type="button" class="variant-btn color-btn active" data-color="Đen">Đen</button><button type="button" class="variant-btn color-btn" data-color="Xám">Xám</button>
+      </div>
+    
+              
+    <div class="variant-header-row">
+      <span class="variant-label">Size</span>
+      <button type="button" class="size-guide-link" id="btn-open-size-guide">📏 Tư vấn size</button>
+    </div>
+    <div class="variant-options" id="sizes-container">
+      <button type="button" class="variant-btn size-btn active" data-size="S (dưới 50kg)">S (dưới 50kg)</button><button type="button" class="variant-btn size-btn" data-size="M (dưới 60kg)">M (dưới 60kg)</button><button type="button" class="variant-btn size-btn" data-size="L (dưới 70kg)">L (dưới 70kg)</button><button type="button" class="variant-btn size-btn" data-size="XL (dưới 85kg)">XL (dưới 85kg)</button>
+    </div>
+  
+
+              <div class="qty-row" style="margin-top: 24px;">
+                <span class="variant-label">Số lượng</span>
+                <div class="qty-control">
+                  <button type="button" id="qty-minus">−</button>
+                  <input type="number" id="qty" value="1" min="1" max="100">
+                  <button type="button" id="qty-plus">+</button>
+                </div>
+              </div>
+
+              <div class="pdp-desktop-voucher-box" id="pdp-desktop-voucher-box">
+                <div class="pdp-desktop-milestones" id="pdp-desktop-milestones"></div>
+                <div class="pdp-voucher-track">
+                  <div class="pdp-voucher-fill" id="pdp-desktop-voucher-fill" style="width: 0%"></div>
+                </div>
+                <div class="pdp-desktop-voucher-msg" id="pdp-desktop-voucher-msg">Đang tính ưu đãi...</div>
+              </div>
+
+              <div class="pdp-desktop-actions-row">
+                <button type="button" class="btn-buy-now" id="buy-now-btn">Mua hàng</button>
+                <button type="button" class="btn-primary" id="add-cart" style="flex: 1; margin-top: 0;" >
+                  Thêm vào giỏ hàng
+                </button>
+              </div>
+            </div>
+
+            <!-- Mobile Sheet Footer -->
+            <div class="pdp-sheet-footer">
+              <div class="pdp-sheet-footer-actions">
+                <button type="button" class="pdp-sheet-action-btn pdp-sheet-cart-btn" id="pdp-sheet-cart-btn" >Thêm vào giỏ hàng</button>
+                <button type="button" class="pdp-sheet-action-btn pdp-sheet-buy-btn" id="pdp-sheet-buy-btn" >Mua hàng</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        
+        <div class="product-policy-line">
+          <ul>
+            <li><strong>Freeship</strong> đơn từ 2 áo</li>
+            <li><strong>Đổi tận nhà</strong> 15 ngày</li><li><strong>Lỗi, giao sai</strong> đổi mới miễn phí</li>
+            <li><strong>Đồng kiểm</strong> khi nhận hàng</li>
+          </ul>
+          <a href="/chinh-sach-doi-tra" class="product-policy-line-link">Chính sách đổi trả</a>
+        </div>
+        
+        <section class="product-description" aria-labelledby="product-description-title">
+          <h2 id="product-description-title">Mô tả sản phẩm</h2>
+          <p>Phiên bản sweater của cặp SEN BOSS: một bên là boss mèo, một bên là sen đang quạt mát cho boss.</p><h3>Thiết kế</h3><ul><li><strong>Bản Boss:</strong> chú mèo màu kem mũm mĩm, chữ Boss bên dưới</li><li><strong>Bản Sen:</strong> chiếc quạt nhỏ đang quạt, chữ Sen bên dưới</li><li>Hình thêu ở ngực trái, mặt sau trơn</li></ul><h3>Màu, chất liệu và size</h3><ul><li>Mỗi bản có 2 màu: Xám, Đen</li><li>Chất liệu: cotton 350GSM, form rộng, tay dài</li><li>Size S đến XL theo cân nặng; xem bảng size hoặc dùng Tư vấn size</li></ul><h3>Gợi ý</h3><p>Hợp với các cặp đôi nuôi mèo. Có cả áo thun in và áo thun thêu SEN BOSS để mặc đồng bộ quanh năm.</p>
+        </section>
+        
+      <div class="product-assets-section">
+        <div class="product-assets-title">Thông tin chất liệu & Chi tiết sản phẩm</div>
+        <div class="product-assets-grid">
+          
+            <div class="product-asset-card" data-asset-img="/img/ec/ec8998d9be3aa7f26734-1200.webp" data-asset-title="Chất liệu vải">
+              <div class="product-asset-thumb">
+                <img src="/img/ec/ec8998d9be3aa7f26734-320.webp" alt="Chất liệu vải" loading="lazy">
+              </div>
+              <div class="product-asset-name">Chất liệu vải</div>
+            </div>
+          
+        </div>
+      </div>
+    
+      </div>
+      <div class="pdp-sticky-bar" id="pdp-sticky-bar" aria-label="Thao tác đặt hàng nhanh">
+        <div class="pdp-sticky-voucher-bar" id="pdp-sticky-voucher-bar">
+          <div class="pdp-voucher-header">
+            <span class="pdp-voucher-icon">✨</span>
+            <span class="pdp-voucher-text" id="pdp-sticky-voucher-text">Đang tính ưu đãi...</span>
+          </div>
+          <div class="pdp-voucher-track">
+            <div class="pdp-voucher-fill" id="pdp-sticky-voucher-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="pdp-sticky-row">
+          <div class="pdp-sticky-info">
+            <span class="pdp-sticky-price" id="pdp-sticky-price">315.000đ</span>
+            <span class="pdp-sticky-variant" id="pdp-sticky-variant">SWT- T.Boss · S (dưới 50kg)</span>
+          </div>
+          <div class="pdp-sticky-actions">
+            <button type="button" class="pdp-sticky-buy-btn" id="pdp-sticky-buy-btn" style="display: none;">Mua hàng</button>
+            <button type="button" class="pdp-sticky-btn" id="pdp-sticky-btn" >
+              Thêm vào giỏ
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <section class="container pdp-related" aria-labelledby="pdp-related-title" data-pdp-related>
+      <h2 id="pdp-related-title">Có thể bạn cũng thích</h2>
+      <div class="store-product-grid">
+        
+    <article class="store-product-card" data-id="769" data-category="hoodie">
+      <div class="store-product-visual">
+        <a href="/san-pham/ao-sweater-theu-tho-cao-v-2" aria-label="Xem Áo Sweater HIGHXPRINT thêu THỎ CÁO V.2">
+          <img src="/img/ee/eea9aba7dda099a32656-640.webp" srcset="/img/ee/eea9aba7dda099a32656-320.webp 320w, /img/ee/eea9aba7dda099a32656-480.webp 480w, /img/ee/eea9aba7dda099a32656-640.webp 640w, /img/ee/eea9aba7dda099a32656-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="Áo Sweater HIGHXPRINT thêu THỎ CÁO V.2 – áo đôi HighXPrint" loading="lazy" fetchpriority="low" decoding="async" width="360" height="400" onerror="this.onerror=null; this.src='/api/products/website-images/afe82f6f-553d-4abd-95c2-58ae55565075?w=640&format=auto'; this.removeAttribute('srcset');">
+        </a>
+        <div class="store-product-badges">
+          <span class="store-product-tag store-hot-badge">
+  <svg class="hot-flame-svg" width="11" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path fill-rule="evenodd" d="M12.963 2.286a.75.75 0 0 0-1.071-.136 9.742 9.742 0 0 0-3.539 6.177A7.547 7.547 0 0 1 6.6 11.037c-.989.923-1.6 2.22-1.6 3.657A7.001 7.001 0 0 0 12 21.693a7.001 7.001 0 0 0 7-7c0-1.437-.611-2.734-1.6-3.657a7.547 7.547 0 0 1-1.753-2.71 9.742 9.742 0 0 0-3.539-6.177.75.75 0 0 0-.145.137zm-2.158 8.04a5.548 5.548 0 0 0-1.071 1.604c-.456.97-.734 2.05-.734 3.193a4.5 4.5 0 0 0 9 0c0-1.143-.278-2.223-.734-3.193a5.548 5.548 0 0 0-1.071-1.604 7.464 7.464 0 0 1-2.69 2.022.75.75 0 0 1-.692-.047 7.464 7.464 0 0 1-2.008-1.975z" clip-rule="evenodd"/>
+  </svg></span>
+          
+        </div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/san-pham/ao-sweater-theu-tho-cao-v-2">Áo Sweater HIGHXPRINT thêu THỎ CÁO V.2</a></h3>
+        <div class="store-price-row">
+          <div>
+            <div class="store-price-line">
+              <span class="store-price">315.000₫</span>
+              <span class="store-sale-badge">-3%</span>
+            </div>
+            <span class="store-old-price">
+  <span class="store-market-icons" title="Giá trên Shopee &amp; TikTok Shop" aria-label="Shopee &amp; TikTok">
+    <svg class="market-icon market-icon-shopee" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M19.46 7.7h-2.4c-.2-3.14-2.33-5.7-5.06-5.7s-4.86 2.56-5.06 5.7H4.54C3.69 7.7 3 8.39 3 9.24l1.24 11.21c.09.82.78 1.45 1.6 1.45h12.32c.82 0 1.51-.63 1.6-1.45L21 9.24c0-.85-.69-1.54-1.54-1.54zM12 3.8c1.78 0 3.23 1.75 3.44 3.9H8.56c.21-2.15 1.66-3.9 3.44-3.9zm2.46 12.18c-.68.4-1.53.6-2.46.6-1.1 0-1.95-.36-1.95-1.07 0-.74.65-1.03 1.76-1.37 1.67-.52 2.91-1.14 2.91-2.71 0-1.74-1.44-2.82-3.26-2.82-1.22 0-2.32.41-3.05.9l.62 1.65c.61-.39 1.45-.66 2.24-.66.97 0 1.55.43 1.55.99 0 .68-.62.97-1.63 1.33-1.72.6-3.04 1.25-3.04 2.83 0 1.83 1.58 2.94 3.55 2.94 1.27 0 2.37-.42 3.09-.9l-.68-1.71z"/></svg>
+    <svg class="market-icon market-icon-tiktok" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.5 6.3 6.3 0 0 0 1.86-4.5V9.48a8.31 8.31 0 0 0 4.91 1.6V7.63a4.85 4.85 0 0 1-1-.94z"/></svg>
+  </span><span class="store-old-price-num">325.000₫</span></span>
+          </div>
+          <button type="button" class="store-mini-cart btn-add-cart" data-id="769" aria-label="Chọn mua Áo Sweater HIGHXPRINT thêu THỎ CÁO V.2">
+  <svg class="cart-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="9" cy="21" r="1"/>
+    <circle cx="20" cy="21" r="1"/>
+    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+  </svg></button>
+        </div>
+        
+      </div>
+    </article>
+    <article class="store-product-card" data-id="768" data-category="hoodie">
+      <div class="store-product-visual">
+        <a href="/san-pham/ao-sweater-theu-tho-cao-v-1" aria-label="Xem Áo Sweater HIGHXPRINT thêu THỎ CÁO V.1">
+          <img src="/img/17/17ef4af6c4a064ebe71e-480.webp" srcset="/img/17/17ef4af6c4a064ebe71e-320.webp 320w, /img/17/17ef4af6c4a064ebe71e-480.webp 480w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="Áo Sweater HIGHXPRINT thêu THỎ CÁO V.1 – áo đôi HighXPrint" loading="lazy" fetchpriority="low" decoding="async" width="360" height="400" onerror="this.onerror=null; this.src='/api/products/website-images/afe82f6f-553d-4abd-95c2-58ae55565075?w=640&format=auto'; this.removeAttribute('srcset');">
+        </a>
+        <div class="store-product-badges">
+          
+          
+        </div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/san-pham/ao-sweater-theu-tho-cao-v-1">Áo Sweater HIGHXPRINT thêu THỎ CÁO V.1</a></h3>
+        <div class="store-price-row">
+          <div>
+            <div class="store-price-line">
+              <span class="store-price">315.000₫</span>
+              <span class="store-sale-badge">-3%</span>
+            </div>
+            <span class="store-old-price">
+  <span class="store-market-icons" title="Giá trên Shopee &amp; TikTok Shop" aria-label="Shopee &amp; TikTok">
+    <svg class="market-icon market-icon-shopee" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M19.46 7.7h-2.4c-.2-3.14-2.33-5.7-5.06-5.7s-4.86 2.56-5.06 5.7H4.54C3.69 7.7 3 8.39 3 9.24l1.24 11.21c.09.82.78 1.45 1.6 1.45h12.32c.82 0 1.51-.63 1.6-1.45L21 9.24c0-.85-.69-1.54-1.54-1.54zM12 3.8c1.78 0 3.23 1.75 3.44 3.9H8.56c.21-2.15 1.66-3.9 3.44-3.9zm2.46 12.18c-.68.4-1.53.6-2.46.6-1.1 0-1.95-.36-1.95-1.07 0-.74.65-1.03 1.76-1.37 1.67-.52 2.91-1.14 2.91-2.71 0-1.74-1.44-2.82-3.26-2.82-1.22 0-2.32.41-3.05.9l.62 1.65c.61-.39 1.45-.66 2.24-.66.97 0 1.55.43 1.55.99 0 .68-.62.97-1.63 1.33-1.72.6-3.04 1.25-3.04 2.83 0 1.83 1.58 2.94 3.55 2.94 1.27 0 2.37-.42 3.09-.9l-.68-1.71z"/></svg>
+    <svg class="market-icon market-icon-tiktok" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.5 6.3 6.3 0 0 0 1.86-4.5V9.48a8.31 8.31 0 0 0 4.91 1.6V7.63a4.85 4.85 0 0 1-1-.94z"/></svg>
+  </span><span class="store-old-price-num">325.000₫</span></span>
+          </div>
+          <button type="button" class="store-mini-cart btn-add-cart" data-id="768" aria-label="Chọn mua Áo Sweater HIGHXPRINT thêu THỎ CÁO V.1">
+  <svg class="cart-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="9" cy="21" r="1"/>
+    <circle cx="20" cy="21" r="1"/>
+    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+  </svg></button>
+        </div>
+        
+      </div>
+    </article>
+    <article class="store-product-card" data-id="770" data-category="hoodie">
+      <div class="store-product-visual">
+        <a href="/san-pham/ao-sweater-theu-love-you-miss-you" aria-label="Xem Áo Sweater HIGHXPRINT thêu LOVE YOU MISS YOU">
+          <img src="/img/0a/0a9251f3243a9a59dcd3-640.webp" srcset="/img/0a/0a9251f3243a9a59dcd3-320.webp 320w, /img/0a/0a9251f3243a9a59dcd3-480.webp 480w, /img/0a/0a9251f3243a9a59dcd3-640.webp 640w, /img/0a/0a9251f3243a9a59dcd3-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="Áo Sweater HIGHXPRINT thêu LOVE YOU MISS YOU – áo đôi HighXPrint" loading="lazy" fetchpriority="low" decoding="async" width="360" height="400" onerror="this.onerror=null; this.src='/api/products/website-images/afe82f6f-553d-4abd-95c2-58ae55565075?w=640&format=auto'; this.removeAttribute('srcset');">
+        </a>
+        <div class="store-product-badges">
+          
+          
+        </div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/san-pham/ao-sweater-theu-love-you-miss-you">Áo Sweater HIGHXPRINT thêu LOVE YOU MISS YOU</a></h3>
+        <div class="store-price-row">
+          <div>
+            <div class="store-price-line">
+              <span class="store-price">315.000₫</span>
+              <span class="store-sale-badge">-3%</span>
+            </div>
+            <span class="store-old-price">
+  <span class="store-market-icons" title="Giá trên Shopee &amp; TikTok Shop" aria-label="Shopee &amp; TikTok">
+    <svg class="market-icon market-icon-shopee" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M19.46 7.7h-2.4c-.2-3.14-2.33-5.7-5.06-5.7s-4.86 2.56-5.06 5.7H4.54C3.69 7.7 3 8.39 3 9.24l1.24 11.21c.09.82.78 1.45 1.6 1.45h12.32c.82 0 1.51-.63 1.6-1.45L21 9.24c0-.85-.69-1.54-1.54-1.54zM12 3.8c1.78 0 3.23 1.75 3.44 3.9H8.56c.21-2.15 1.66-3.9 3.44-3.9zm2.46 12.18c-.68.4-1.53.6-2.46.6-1.1 0-1.95-.36-1.95-1.07 0-.74.65-1.03 1.76-1.37 1.67-.52 2.91-1.14 2.91-2.71 0-1.74-1.44-2.82-3.26-2.82-1.22 0-2.32.41-3.05.9l.62 1.65c.61-.39 1.45-.66 2.24-.66.97 0 1.55.43 1.55.99 0 .68-.62.97-1.63 1.33-1.72.6-3.04 1.25-3.04 2.83 0 1.83 1.58 2.94 3.55 2.94 1.27 0 2.37-.42 3.09-.9l-.68-1.71z"/></svg>
+    <svg class="market-icon market-icon-tiktok" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.5 6.3 6.3 0 0 0 1.86-4.5V9.48a8.31 8.31 0 0 0 4.91 1.6V7.63a4.85 4.85 0 0 1-1-.94z"/></svg>
+  </span><span class="store-old-price-num">325.000₫</span></span>
+          </div>
+          <button type="button" class="store-mini-cart btn-add-cart" data-id="770" aria-label="Chọn mua Áo Sweater HIGHXPRINT thêu LOVE YOU MISS YOU">
+  <svg class="cart-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="9" cy="21" r="1"/>
+    <circle cx="20" cy="21" r="1"/>
+    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+  </svg></button>
+        </div>
+        
+      </div>
+    </article>
+    <article class="store-product-card" data-id="773" data-category="hoodie">
+      <div class="store-product-visual">
+        <a href="/san-pham/ao-sweater-theu-manifest-love" aria-label="Xem Áo Sweater HIGHXPRINT thêu MANIFEST LOVE">
+          <img src="/img/a5/a5bbcc2dab0f4903d657-640.webp" srcset="/img/a5/a5bbcc2dab0f4903d657-320.webp 320w, /img/a5/a5bbcc2dab0f4903d657-480.webp 480w, /img/a5/a5bbcc2dab0f4903d657-640.webp 640w, /img/a5/a5bbcc2dab0f4903d657-720.webp 720w" sizes="(max-width: 899px) 46vw, (max-width: 1179px) 31vw, 280px" alt="Áo Sweater HIGHXPRINT thêu MANIFEST LOVE – áo đôi HighXPrint" loading="lazy" fetchpriority="low" decoding="async" width="360" height="400" onerror="this.onerror=null; this.src='/api/products/website-images/afe82f6f-553d-4abd-95c2-58ae55565075?w=640&format=auto'; this.removeAttribute('srcset');">
+        </a>
+        <div class="store-product-badges">
+          
+          
+        </div>
+      </div>
+      <div class="store-product-info">
+        <h3><a href="/san-pham/ao-sweater-theu-manifest-love">Áo Sweater HIGHXPRINT thêu MANIFEST LOVE</a></h3>
+        <div class="store-price-row">
+          <div>
+            <div class="store-price-line">
+              <span class="store-price">315.000₫</span>
+              <span class="store-sale-badge">-3%</span>
+            </div>
+            <span class="store-old-price">
+  <span class="store-market-icons" title="Giá trên Shopee &amp; TikTok Shop" aria-label="Shopee &amp; TikTok">
+    <svg class="market-icon market-icon-shopee" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M19.46 7.7h-2.4c-.2-3.14-2.33-5.7-5.06-5.7s-4.86 2.56-5.06 5.7H4.54C3.69 7.7 3 8.39 3 9.24l1.24 11.21c.09.82.78 1.45 1.6 1.45h12.32c.82 0 1.51-.63 1.6-1.45L21 9.24c0-.85-.69-1.54-1.54-1.54zM12 3.8c1.78 0 3.23 1.75 3.44 3.9H8.56c.21-2.15 1.66-3.9 3.44-3.9zm2.46 12.18c-.68.4-1.53.6-2.46.6-1.1 0-1.95-.36-1.95-1.07 0-.74.65-1.03 1.76-1.37 1.67-.52 2.91-1.14 2.91-2.71 0-1.74-1.44-2.82-3.26-2.82-1.22 0-2.32.41-3.05.9l.62 1.65c.61-.39 1.45-.66 2.24-.66.97 0 1.55.43 1.55.99 0 .68-.62.97-1.63 1.33-1.72.6-3.04 1.25-3.04 2.83 0 1.83 1.58 2.94 3.55 2.94 1.27 0 2.37-.42 3.09-.9l-.68-1.71z"/></svg>
+    <svg class="market-icon market-icon-tiktok" viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.5 6.3 6.3 0 0 0 1.86-4.5V9.48a8.31 8.31 0 0 0 4.91 1.6V7.63a4.85 4.85 0 0 1-1-.94z"/></svg>
+  </span><span class="store-old-price-num">325.000₫</span></span>
+          </div>
+          <button type="button" class="store-mini-cart btn-add-cart" data-id="773" aria-label="Chọn mua Áo Sweater HIGHXPRINT thêu MANIFEST LOVE">
+  <svg class="cart-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="9" cy="21" r="1"/>
+    <circle cx="20" cy="21" r="1"/>
+    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+  </svg></button>
+        </div>
+        
+      </div>
+    </article>
+      </div>
+    </section></main>
+    
+    <footer class="store-desktop-footer">
+      <div class="store-desktop-footer-inner">
+        <div class="store-footer-brand">
+          <img src="/LOGO-light.png?v=20261213" alt="Logo HighXPrint – ÁO ĐÔI · ÁO IN TÊN" loading="lazy" decoding="async" width="143" height="56" onerror="this.src='/LOGO-light.png?v=20261213'">
+          <p>Áo đôi, áo thun cặp đôi và những món quà giúp bạn nói lời yêu theo cách riêng.</p>
+        </div>
+        <div class="store-footer-column"><b>Mua sắm & Chính sách</b><a href="/cua-hang">Tất cả sản phẩm</a><a href="/ao-thun-doi">Áo thun đôi</a><a href="/ao-thun-long-sleeve-doi">Áo thun Long Sleeve</a><a href="/sweater-hoodie-doi">Hoodie & Sweater</a><a href="/ao-doi-thiet-ke-rieng">Áo custom theo yêu cầu</a><a href="/tu-van-size">Tư vấn size</a><a href="/dieu-khoan-giao-dich">Điều khoản giao dịch</a><a href="/chinh-sach-thanh-toan">Chính sách thanh toán</a><a href="/chinh-sach-giao-hang">Chính sách giao hàng</a><a href="/chinh-sach-doi-tra">Chính sách đổi trả</a><a href="/chinh-sach-bao-mat">Chính sách bảo mật</a><a href="/giai-quyet-khieu-nai">Giải quyết khiếu nại & yêu cầu hỗ trợ</a></div>
+        <div class="store-footer-column"><b>Khám phá</b><a href="/cam-nang">Cẩm nang</a><a href="/voucher-gacha">Voucher gacha: quay là có quà</a><a href="/thiep-dien-tu">Quà tặng e-card</a><a href="/membership">Membership</a><a href="/ve-chung-toi">Về HighXPrint</a></div>
+        <div class="store-footer-column store-footer-contact">
+          <b>CÔNG TY TNHH HIGHXPRINT</b>
+          <span>Mã số doanh nghiệp/MST: 1801822123</span>
+          <span>GCN ĐKDN số: 1801822123 do Sở KH&amp;ĐT TP. Cần Thơ cấp ngày 04/03/2026</span>
+          <span>Trụ sở chính: C60, đường 30/4, Phường Ninh Kiều, TP. Cần Thơ, Việt Nam</span>
+          <span>Chi nhánh TP.HCM: 230/8 QL1A, Phường Tam Bình, TP. Thủ Đức, TP.HCM</span>
+          <div class="store-footer-contact-links">
+            <a href="tel:0349626007">Điện thoại: 0349 626 007</a>
+            <a href="mailto:support@highxprint.com">Email: support@highxprint.com</a>
+            <a href="/giai-quyet-khieu-nai">Giải quyết khiếu nại & yêu cầu hỗ trợ</a>
+          </div>
+        </div>
+      </div>
+      <div class="store-desktop-footer-bottom">
+        <div class="store-desktop-footer-bottom-copy">
+          <span>© 2026 HighXPrint®. All rights reserved.</span>
+          <div class="store-footer-legal-links">
+            <a href="/dieu-khoan-giao-dich">Điều khoản giao dịch</a>
+            <span aria-hidden="true">·</span>
+            <a href="/chinh-sach-thanh-toan">Chính sách thanh toán</a>
+            <span aria-hidden="true">·</span>
+            <a href="/chinh-sach-giao-hang">Chính sách giao hàng</a>
+            <span aria-hidden="true">·</span>
+            <a href="/chinh-sach-doi-tra">Chính sách đổi trả</a>
+            <span aria-hidden="true">·</span>
+            <a href="/chinh-sach-bao-mat">Chính sách bảo vệ dữ liệu</a>
+            <span aria-hidden="true">·</span>
+            <a href="/giai-quyet-khieu-nai">Giải quyết khiếu nại & yêu cầu hỗ trợ</a>
+          </div>
+        </div>
+        <a href="http://online.gov.vn/nen-tang/5f263d7d-7232-41fe-ae5f-cb64179398c1" target="_blank" rel="noopener noreferrer">
+          <img src="/bo-cong-thuong.png" alt="HighXPrint đã thông báo Bộ Công Thương" loading="lazy" decoding="async" width="160" height="60">
+        </a>
+      </div>
+    </footer>
+    <nav class="store-bottom-nav" aria-label="Điều hướng chính"><a class="store-nav-item" href="/" data-store-nav><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m4 10 8-6 8 6v9H4v-9Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 19v-5h6v5" stroke="currentColor" stroke-width="1.8"/></svg><span>Trang chủ</span></a><a class="store-nav-item active" href="/cua-hang" data-store-nav><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Danh mục</span></a><a class="store-nav-item" href="/ao-doi-thiet-ke-rieng" data-store-nav><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 14 9l6 2-6 2-2 6-2-6-6-2 6-2 2-6Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Custom</span></a><a class="store-nav-item" href="/tu-van-size" data-store-nav><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4h10l3 3-10 10-5-5L15 2" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m12 5 2 2M9.5 7.5l2 2M7 10l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Tư vấn size</span></a><a class="store-nav-item" href="/login" data-store-nav><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-4.2 3.8-6 7.5-6s6.3 1.8 7.5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Tài khoản</span></a></nav>
+    <div class="hx-chat" data-hx-chat>
+    <div class="hx-chat-channels" aria-label="Kênh liên hệ chăm sóc khách hàng">
+      <a class="hx-chat-channel" href="https://zalo.me/0349626007" target="_blank" rel="noopener noreferrer" aria-label="Liên hệ CSKH qua Zalo"><img src="/icons/customer-support/zalo.svg" alt="" loading="lazy" decoding="async" width="44" height="44"></a>
+      <a class="hx-chat-channel" href="https://www.instagram.com/highxprint/" target="_blank" rel="noopener noreferrer" aria-label="Liên hệ CSKH qua Instagram"><img src="/icons/customer-support/instagram.svg" alt="" loading="lazy" decoding="async" width="44" height="44"></a>
+      <a class="hx-chat-channel" href="https://www.messenger.com/t/110906638388509" target="_blank" rel="noopener noreferrer" aria-label="Liên hệ CSKH qua Facebook"><img src="/icons/customer-support/facebook.svg" alt="" loading="lazy" decoding="async" width="44" height="44"></a>
+    </div>
+    <button class="hx-chat-trigger" type="button" aria-label="Mở CSKH HighXPrint 24/7" aria-expanded="false" aria-controls="hx-chat-panel">
+      <span class="hx-chat-avatar" aria-hidden="true"><img src="/CSKH-HIGHXPRINT.webp" alt="" loading="lazy" decoding="async" width="44" height="44"></span><span class="hx-chat-trigger-copy"><b><span class="hx-chat-label-prefix">CSKH </span>HX</b><small>24/7</small></span>
+    </button>
+    <section class="hx-chat-panel" id="hx-chat-panel" aria-label="CSKH HighXPrint 24/7" hidden>
+      <header>
+        <div class="hx-chat-brand">
+          <span class="hx-chat-avatar" aria-hidden="true"><img src="/CSKH-HIGHXPRINT.webp" alt="" loading="lazy" decoding="async" width="38" height="38"></span>
+          <p><b data-chat-title>CSKH HighXPrint 24/7</b><small data-chat-subtitle>Hỗ trợ mua sắm cùng HighXPrint</small></p>
+        </div>
+        <div class="hx-chat-header-actions">
+          <div class="hx-chat-lang-picker" data-hx-lang-picker>
+            <button type="button" class="hx-chat-lang-btn" data-lang-toggle aria-label="Chọn ngôn ngữ tư vấn" aria-expanded="false">
+              <span class="hx-chat-lang-flag" data-lang-current-flag>🇻🇳</span>
+              <span class="hx-chat-lang-code" data-lang-current-code>VI</span>
+              <svg class="hx-chat-lang-arrow" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <ul class="hx-chat-lang-menu" data-lang-menu>
+              <li><button type="button" data-lang="vi" class="is-active"><span>🇻🇳</span> Tiếng Việt</button></li>
+              <li><button type="button" data-lang="en"><span>🇬🇧</span> English</button></li>
+              <li><button type="button" data-lang="zh"><span>🇨🇳</span> 中文</button></li>
+              <li><button type="button" data-lang="th"><span>🇹🇭</span> ภาษาไทย</button></li>
+              <li><button type="button" data-lang="km"><span>🇰🇭</span> ភាសាខ្មែរ</button></li>
+            </ul>
+          </div>
+          <button type="button" data-chat-close aria-label="Đóng CSKH HighXPrint 24/7">×</button>
+        </div>
+      </header>
+      <div class="hx-chat-messages" data-chat-messages aria-live="polite"></div>
+      <div class="hx-chat-suggestions" data-chat-suggestions>
+        <button type="button" data-suggestion="couple" data-question="Mình muốn tìm áo đôi đang bán">Tìm áo đôi</button>
+        <button type="button" data-suggestion="size" data-action="quick-size">Tư vấn size</button>
+        <button type="button" data-suggestion="shipping" data-question="Phí ship và thời gian giao hàng là bao lâu?">Phí & giao hàng</button>
+        <button type="button" data-suggestion="custom" data-question="Mình muốn đặt áo custom">Đặt áo custom</button>
+        <button type="button" data-suggestion="order" data-question="Mình muốn tra cứu đơn hàng">Tra cứu đơn</button>
+      </div>
+      <div class="hx-chat-size-modal" data-chat-size-modal hidden>
+        <div class="hx-chat-size-modal-header">
+          <span data-size-modal-title>📏 Tư vấn chọn size</span>
+          <button type="button" data-close-size-modal aria-label="Đóng">✕</button>
+        </div>
+        <div class="hx-chat-size-modal-body">
+          <div class="hx-chat-size-row">
+            <div class="hx-chat-size-field">
+              <label for="hx-size-height" data-size-height-label>Chiều cao</label>
+              <div class="hx-chat-input-unit">
+                <input id="hx-size-height" type="number" min="130" max="210" placeholder="165" inputmode="numeric" />
+                <span>cm</span>
+              </div>
+            </div>
+            <div class="hx-chat-size-field">
+              <label for="hx-size-weight" data-size-weight-label>Cân nặng</label>
+              <div class="hx-chat-input-unit">
+                <input id="hx-size-weight" type="number" min="30" max="160" step="0.1" placeholder="55" inputmode="numeric" />
+                <span>kg</span>
+              </div>
+            </div>
+          </div>
+          <div class="hx-chat-size-field">
+            <label for="hx-size-garment" data-size-garment-label>Loại áo</label>
+            <select id="hx-size-garment">
+              <option value="áo thun oversize" data-opt="oversize" selected>Áo thun Oversize</option>
+              <option value="áo sweater" data-opt="sweater">Áo Sweater</option>
+            </select>
+          </div>
+          <button type="button" class="hx-chat-size-submit" data-submit-size>Xem gợi ý size</button>
+        </div>
+      </div>
+      <form data-chat-form><label class="store-sr-only" for="hx-chat-input" data-chat-input-label>Nhập câu hỏi</label><textarea id="hx-chat-input" maxlength="800" rows="1" placeholder="Bạn muốn tìm sản phẩm nào?"></textarea><button type="submit" aria-label="Gửi câu hỏi" data-chat-submit-btn>Gửi</button></form>
+      <small class="hx-chat-note" data-chat-disclaimer>Chỉ nhập OTP trong ô xác minh bảo mật. Không gửi OTP, mật khẩu hoặc thông tin ngân hàng dưới dạng tin nhắn.</small>
+    </section>
+  </div>
+    <div class="store-toast" id="store-toast" role="status" aria-live="polite"></div>
+  </div>
+  <div id="google_translate_element" style="display:none"></div>
+  <script type="text/javascript">
+    function googleTranslateElementInit() {
+      new google.translate.TranslateElement({
+        pageLanguage: 'vi',
+        includedLanguages: 'en,zh-CN,th,km,ko,ja',
+        autoDisplay: false
+      }, 'google_translate_element');
+    }
+  </script>
+  <script type="text/javascript">
+    // Only for a visitor who picked another language (site-translator.ts sets the cookie and reloads). Loaded for everyone,
+    // its hidden spinner made the browser lay out and repaint every frame of every page.
+    if (/(?:^|;\s*)googtrans=\/[^;]+/.test(document.cookie)) {
+      var translateScript = document.createElement('script');
+      translateScript.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      translateScript.async = true;
+      document.body.appendChild(translateScript);
+    }
+  </script>
+  <script id="__HIGHXPRINT_SSR_STATE__" type="application/json">{"version":"1.0","route":"/product?id=771","renderedAt":1797094990807,"product":{"id":"771","name":"Áo Sweater HIGHXPRINT thêu SEN BOSS","price":315000,"image":"/img/13/13c20e7a7f4b6bc959ca-720.webp","category":"hoodie","compareAt":325000,"sale":3,"is_hot":false,"cover_video":null,"shop_name":"HighXPrint","tier1_name":"Màu sắc","tier2_name":"Size","custom_size_chart":null,"description":"Phiên bản sweater của cặp SEN BOSS: một bên là boss mèo, một bên là sen đang quạt mát cho boss.\n### Thiết kế\n- **Bản Boss:** chú mèo màu kem mũm mĩm, chữ Boss bên dưới\n- **Bản Sen:** chiếc quạt nhỏ đang quạt, chữ Sen bên dưới\n- Hình thêu ở ngực trái, mặt sau trơn\n### Màu, chất liệu và size\n- Mỗi bản có 2 màu: Xám, Đen\n- Chất liệu: cotton 350GSM, form rộng, tay dài\n- Size S đến XL theo cân nặng; xem bảng size hoặc dùng Tư vấn size\n### Gợi ý\nHợp với các cặp đôi nuôi mèo. Có cả áo thun in và áo thun thêu SEN BOSS để mặc đồng bộ quanh năm.","skus":[{"id":"26638","name":"SWT- T.Boss- Đen","image":"/img/2a/2a96cc635b485ad08a50-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Boss- Đen, S (dưới 50kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26639","name":"SWT- T.Boss- Đen","image":"/img/2a/2a96cc635b485ad08a50-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Boss- Đen, M (dưới 60kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26640","name":"SWT- T.Boss- Đen","image":"/img/2a/2a96cc635b485ad08a50-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Boss- Đen, L (dưới 70kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26641","name":"SWT- T.Boss- Đen","image":"/img/2a/2a96cc635b485ad08a50-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Boss- Đen, XL (dưới 85kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26642","name":"SWT- T.Boss- Xám","image":"/img/ef/ef10421fd2fc9a1db161-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Boss- Xám, S (dưới 50kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26643","name":"SWT- T.Boss- Xám","image":"/img/ef/ef10421fd2fc9a1db161-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Boss- Xám, M (dưới 60kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26644","name":"SWT- T.Boss- Xám","image":"/img/ef/ef10421fd2fc9a1db161-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Boss- Xám, L (dưới 70kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26645","name":"SWT- T.Boss- Xám","image":"/img/ef/ef10421fd2fc9a1db161-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Boss- Xám, XL (dưới 85kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26646","name":"SWT- T.Sen- Đen","image":"/img/9d/9d60ee5f4b5332690586-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Sen- Đen, S (dưới 50kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26647","name":"SWT- T.Sen- Đen","image":"/img/9d/9d60ee5f4b5332690586-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Sen- Đen, M (dưới 60kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26648","name":"SWT- T.Sen- Đen","image":"/img/9d/9d60ee5f4b5332690586-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Sen- Đen, L (dưới 70kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26649","name":"SWT- T.Sen- Đen","image":"/img/9d/9d60ee5f4b5332690586-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Sen- Đen, XL (dưới 85kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26650","name":"SWT- T.Sen- Xám","image":"/img/bc/bc42549c07ad4175c9bd-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Sen- Xám, S (dưới 50kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26651","name":"SWT- T.Sen- Xám","image":"/img/bc/bc42549c07ad4175c9bd-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Sen- Xám, M (dưới 60kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26652","name":"SWT- T.Sen- Xám","image":"/img/bc/bc42549c07ad4175c9bd-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Sen- Xám, L (dưới 70kg)","price":315000,"compareAt":325000,"sale":3},{"id":"26653","name":"SWT- T.Sen- Xám","image":"/img/bc/bc42549c07ad4175c9bd-720.webp","stock":100,"sku_inventory_name":"Áo Sweater HIGHXPRINT thêu SEN BOSS, SWT- T.Sen- Xám, XL (dưới 85kg)","price":315000,"compareAt":325000,"sale":3}],"additional_images":[],"category_assets":[{"id":5,"category_code":"Áo sweater","asset_type":"fabric","title":"Chất liệu vải","description":"Hình ảnh chụp chi tiết mặt vải, độ dày sợi dệt, độ co giãn. Giúp khách hàng an tâm về chất lượng sản phẩm.","image":"/img/ec/ec8998d9be3aa7f26734-1200.webp","sort_order":0}],"personalization":null,"slug":"ao-sweater-theu-sen-boss"},"relatedProducts":[{"id":"769","name":"Áo Sweater HIGHXPRINT thêu THỎ CÁO V.2","price":315000,"image":"/img/ee/eea9aba7dda099a32656-720.webp","category":"hoodie","compareAt":325000,"sale":3,"is_hot":true,"cover_video":null,"shop_name":"HighXPrint","tier1_name":"Màu sắc","tier2_name":"Size","custom_size_chart":null,"description":null,"slug":"ao-sweater-theu-tho-cao-v-2"},{"id":"768","name":"Áo Sweater HIGHXPRINT thêu THỎ CÁO V.1","price":315000,"image":"/img/17/17ef4af6c4a064ebe71e-480.webp","category":"hoodie","compareAt":325000,"sale":3,"is_hot":false,"cover_video":null,"shop_name":"HighXPrint","tier1_name":"Màu sắc","tier2_name":"Size","custom_size_chart":null,"description":null,"slug":"ao-sweater-theu-tho-cao-v-1"},{"id":"770","name":"Áo Sweater HIGHXPRINT thêu LOVE YOU MISS YOU","price":315000,"image":"/img/0a/0a9251f3243a9a59dcd3-720.webp","category":"hoodie","compareAt":325000,"sale":3,"is_hot":false,"cover_video":null,"shop_name":"HighXPrint","tier1_name":"Màu sắc","tier2_name":"Size","custom_size_chart":null,"description":null,"slug":"ao-sweater-theu-love-you-miss-you"},{"id":"773","name":"Áo Sweater HIGHXPRINT thêu MANIFEST LOVE","price":315000,"image":"/img/a5/a5bbcc2dab0f4903d657-720.webp","category":"hoodie","compareAt":325000,"sale":3,"is_hot":false,"cover_video":null,"shop_name":"HighXPrint","tier1_name":"Màu sắc","tier2_name":"Size","custom_size_chart":null,"description":null,"slug":"ao-sweater-theu-manifest-love"}]}</script>
+</body>
+
+</html>

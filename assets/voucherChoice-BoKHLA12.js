@@ -1,0 +1,1 @@
+function e(e){let t=null;for(let n of e)n&&(!t||Number(n.result.discount_amount)>Number(t.result.discount_amount))&&(t=n);return t}export{e as t};

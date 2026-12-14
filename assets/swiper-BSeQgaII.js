@@ -1,0 +1,1 @@
+export{t as Swiper,t as default}from"./swiper-core-Co0l7Iyx.js";

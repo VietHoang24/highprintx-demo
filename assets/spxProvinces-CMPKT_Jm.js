@@ -1,0 +1,1 @@
+var e=[`hồ chí minh`,`hà nội`];function t(t){let n=t=>{let n=e.findIndex(e=>t.toLowerCase().includes(e));return n<0?e.length:n},r=e=>e.replace(/^(tỉnh|thành phố)\s+/i,``);return[...t].sort((e,t)=>n(e.name)-n(t.name)||r(e.name).localeCompare(r(t.name),`vi`))}export{t};

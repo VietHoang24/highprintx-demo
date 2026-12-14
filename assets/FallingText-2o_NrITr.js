@@ -1,0 +1,1 @@
+export{t as default}from"./FallingText-D1pv51dp.js";

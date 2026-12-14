@@ -1,0 +1,1 @@
+import{t as e}from"./policies-5hVe7KxR.js";import{t}from"./complaints-xvkv09Nm.js";export{e as getComplaintsContentHtml,t as renderComplaints};

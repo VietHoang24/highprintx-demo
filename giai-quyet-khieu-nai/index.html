@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <!-- Google tag (gtag.js): chỉ tải và gửi trên domain production; localhost, IP và subdomain khác làm bẩn số liệu GA4 -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    if (location.hostname === 'highxprint.com' || location.hostname === 'www.highxprint.com') {
+      var gtagScript = document.createElement('script');
+      gtagScript.async = true;
+      gtagScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-HDB06G37M8';
+      document.head.appendChild(gtagScript);
+      gtag('js', new Date());
+      // E-card ids (/ecd, /wtk) open a customer's gift page, and link tokens (?t=, ?token=) unlock forms:
+      // GA4 gets the address with them replaced. Other pages keep GA4's own page_location.
+      var gaRedact = function (href) {
+        try {
+          var u = new URL(href, location.origin);
+          u.pathname = u.pathname.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id').replace(/\/\d{20,}(?=\/|$)/g, '/:key');
+          ['t', 'token', 'access_token', 'order_access_token'].forEach(function (k) { if (u.searchParams.has(k)) u.searchParams.set(k, 'redacted'); });
+          return u.toString();
+        } catch (e) { return href; }
+      };
+      var gaConfig = {};
+      if (gaRedact(location.href) !== location.href) gaConfig.page_location = gaRedact(location.href);
+      if (document.referrer && gaRedact(document.referrer) !== document.referrer) gaConfig.page_referrer = gaRedact(document.referrer);
+      // Staff open highxprint.com/?hx_internal=1 once per device (=0 to undo); the "Internal Traffic" filter drops those hits.
+      try {
+        var internalFlag = new URLSearchParams(location.search).get('hx_internal');
+        if (internalFlag === '1') localStorage.setItem('hx_internal', '1');
+        if (internalFlag === '0') localStorage.removeItem('hx_internal');
+        if (localStorage.getItem('hx_internal') === '1') gaConfig.traffic_type = 'internal';
+      } catch (e) {}
+      // A short link (/s/code) sends its page_view from the router once the destination and campaign are known.
+      if (location.pathname.indexOf('/s/') === 0) gaConfig.send_page_view = false;
+      gtag('config', 'G-HDB06G37M8', gaConfig);
+      // A page_location set above would stick to later in-site navigations, so it follows every route change.
+      if (gaConfig.page_location) {
+        window.__gaRedact = gaRedact;
+        window.addEventListener('popstate', function () { gtag('set', 'page_location', gaRedact(location.href)); });
+      }
+      window.__urlRedact = gaRedact;
+    }
+  </script>
+  <!-- TikTok Pixel: hàng đợi ttq có ở mọi nơi để code gọi an toàn; script chỉ tải trên domain production.
+       Trang mở bằng e-card id hoặc link token không tải pixel (TikTok tự gửi URL trang, không che được). -->
+  <script>
+    !function (w, d, t) {
+      w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(
+var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=document.createElement("script")
+;n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
+      if ((location.hostname === 'highxprint.com' || location.hostname === 'www.highxprint.com')
+        && !(w.__urlRedact && w.__urlRedact(location.href) !== location.href)) {
+        w.__ttqLoaded = true;
+        // A TikTok ad click (?ttclid=) is kept before the router rewrites the address: the order sends it to TikTok's
+        // Events API from the server (analytics.ts adOrderContext). 30 days, replaced only by a new click.
+        try {
+          var ttclid = new URLSearchParams(location.search).get('ttclid');
+          if (ttclid && /^[A-Za-z0-9_.=-]{8,500}$/.test(ttclid)) {
+            d.cookie = 'hx_ttclid=' + encodeURIComponent(ttclid) + '; max-age=' + 30 * 86400 + '; path=/; domain=.highxprint.com; SameSite=Lax';
+            localStorage.setItem('hx_ttclid', ttclid);
+          }
+        } catch (e) {}
+        ttq.load('DB9KH6BC77U9F9PBAS8G');
+        if (location.pathname.indexOf('/s/') !== 0) ttq.page();
+      }
+    }(window, document, 'ttq');
+  </script>
+  <!-- Meta Pixel (dataset HIGHXPRINT_WEB 1429153838926109, BM HighXPrint Couple), same rules as the TikTok Pixel: production
+       domain only, no pixel on e-card id or link token pages. Order: keep fbclid as the _fbc cookie before the router
+       rewrites the address (/s/ short links), read the hashed matching data saved by analytics.ts (hx_meta_ids),
+       init with it, then PageView. Later pages of the single-page app are left to the pixel: it accepts one PageView per
+       load and sends the others itself on pushState/replaceState to a new address, so address cleanups go through
+       replaceUrlQuietly (utils/history.ts). Events: utils/analytics.ts;
+       PlaceOrder and Purchase also from the server (Conversions API, management modules/metaCapi). -->
+  <script>
+    (function (w, d) {
+      if ((location.hostname !== 'highxprint.com' && location.hostname !== 'www.highxprint.com')
+        || (w.__urlRedact && w.__urlRedact(location.href) !== location.href)) return;
+      try {
+        var fbclid = new URLSearchParams(location.search).get('fbclid');
+        if (fbclid) {
+          var m = d.cookie.match(/(?:^|; )_fbc=([^;]*)/);
+          var cur = m ? decodeURIComponent(m[1]) : '';
+          // Overwritten only by a new fbclid; its case is kept as Meta asks.
+          if (!cur || cur.split('.').pop() !== fbclid) {
+            var fbc = 'fb.1.' + Date.now() + '.' + fbclid;
+            d.cookie = '_fbc=' + fbc + '; max-age=' + 90 * 86400 + '; path=/; domain=.highxprint.com; SameSite=Lax';
+            localStorage.setItem('hx_fbc', fbc);
+          }
+        }
+      } catch (e) {}
+      var am = {};
+      try {
+        var ids = JSON.parse(localStorage.getItem('hx_meta_ids') || '{}');
+        ['em', 'ph', 'external_id'].forEach(function (k) { if (typeof ids[k] === 'string' && /^[a-f0-9]{64}$/.test(ids[k])) am[k] = ids[k]; });
+      } catch (e) {}
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+      n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+      n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+      t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(w,d,'script','https://connect.facebook.net/en_US/fbevents.js');
+      w.fbq('init', '1429153838926109', am);
+      if (location.pathname.indexOf('/s/') !== 0) w.fbq('track', 'PageView');
+    })(window, document);
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#8d2a2c">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Quy trình tiếp nhận và giải quyết khiếu nại, yêu cầu hỗ trợ chính thức của HighXPrint theo Điều 7 Nghị định 248/2026/NĐ-CP. Phản hồi ban đầu trong vòng 02 ngày làm việc.">
+  <meta name="keywords" content="áo đôi, áo cặp đôi, áo thun đôi, áo thun cặp đôi, áo thun, HighXPrint, HighXPrint, HighXPrint, thời trang cặp đôi, quà tặng cặp đôi">
+  <meta name="author" content="CÔNG TY TNHH HIGHXPRINT">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <link rel="canonical" href="https://highxprint.com/giai-quyet-khieu-nai">
+
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:site_name" content="HighXPrint">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Giải quyết khiếu nại &amp; yêu cầu hỗ trợ | HighXPrint">
+  <meta property="og:description" content="Quy trình tiếp nhận và giải quyết khiếu nại, yêu cầu hỗ trợ chính thức của HighXPrint theo Điều 7 Nghị định 248/2026/NĐ-CP. Phản hồi ban đầu trong vòng 02 ngày làm việc.">
+  <meta property="og:url" content="https://highxprint.com/giai-quyet-khieu-nai">
+  <meta property="og:image" content="https://highxprint.com/social-preview.jpg">
+  <meta property="og:image:secure_url" content="https://highxprint.com/social-preview.jpg">
+  <meta property="og:image:alt" content="Giải quyết khiếu nại &amp; yêu cầu hỗ trợ | HighXPrint – HighXPrint">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Giải quyết khiếu nại &amp; yêu cầu hỗ trợ | HighXPrint">
+  <meta name="twitter:description" content="Quy trình tiếp nhận và giải quyết khiếu nại, yêu cầu hỗ trợ chính thức của HighXPrint theo Điều 7 Nghị định 248/2026/NĐ-CP. Phản hồi ban đầu trong vòng 02 ngày làm việc.">
+  <meta name="twitter:image" content="https://highxprint.com/social-preview.jpg">
+
+  <title>Giải quyết khiếu nại &amp; yêu cầu hỗ trợ | HighXPrint</title>
+  <link rel="icon" href="/favicon-32x32.png?v=20261213" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon-16x16.png?v=20261213" type="image/png" sizes="16x16">
+  <link rel="shortcut icon" href="/favicon.ico?v=20261213">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261213" sizes="180x180">
+  <link rel="manifest" href="/site.webmanifest">
+
+  <script id="highxprint-structured-data" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://highxprint.com/#website","url":"https://highxprint.com/","name":"HighXPrint","alternateName":["HighXPrint","HighXPrint"],"inLanguage":"vi-VN"},{"@type":["Organization","OnlineStore"],"@id":"https://highxprint.com/#organization","name":"HighXPrint","legalName":"CÔNG TY TNHH HIGHXPRINT","url":"https://highxprint.com/","logo":"https://highxprint.com/LOGO.png","image":"https://highxprint.com/social-preview.jpg","taxID":"1801822123","telephone":"+84349626007","email":"support@highxprint.com","address":{"@type":"PostalAddress","streetAddress":"C60, đường 30/4","addressLocality":"Ninh Kiều","addressRegion":"Cần Thơ","addressCountry":"VN"},"sameAs":["https://www.facebook.com/highxprint","https://www.instagram.com/highxprint/","https://www.tiktok.com/@highxprint"],"contactPoint":{"@type":"ContactPoint","contactType":"customer service","telephone":"+84349626007","email":"support@highxprint.com","areaServed":"VN","availableLanguage":["Vietnamese"]}},{"@type":"WebPage","@id":"https://highxprint.com/giai-quyet-khieu-nai#webpage","url":"https://highxprint.com/giai-quyet-khieu-nai","name":"Giải quyết khiếu nại & yêu cầu hỗ trợ | HighXPrint","isPartOf":{"@id":"https://highxprint.com/#website"},"about":{"@id":"https://highxprint.com/#organization"},"primaryImageOfPage":"https://highxprint.com/social-preview.jpg","inLanguage":"vi-VN"}]}</script>
+  <script type="module" crossorigin src="/assets/main-CJTZnUds.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="modulepreload" crossorigin href="/assets/products-Da04JB0p.js">
+  <link rel="modulepreload" crossorigin href="/assets/api-CvLsxWr8.js">
+  <link rel="modulepreload" crossorigin href="/assets/history-BpBFYiK4.js">
+  <link rel="modulepreload" crossorigin href="/assets/browserDetection-tx0dBNE5.js">
+  <link rel="modulepreload" crossorigin href="/assets/analytics-GzF1AJMp.js">
+  <link rel="modulepreload" crossorigin href="/assets/constants-FT6qEUj7.js">
+  <link rel="modulepreload" crossorigin href="/assets/shipping-4X1upBcr.js">
+  <link rel="modulepreload" crossorigin href="/assets/cart-store-CYY0128z.js">
+  <link rel="modulepreload" crossorigin href="/assets/imageUrl-BZPVWY54.js">
+  <link rel="modulepreload" crossorigin href="/assets/site-Cf6v1msf.js">
+  <link rel="modulepreload" crossorigin href="/assets/socialHandoff-GrbetUzq.js">
+  <link rel="modulepreload" crossorigin href="/assets/routes-D6XG1ZF3.js">
+  <link rel="modulepreload" crossorigin href="/assets/preload-helper-BLdHbfdN.js">
+  <link rel="modulepreload" crossorigin href="/assets/layout-B_KkCq-O.js">
+  <link rel="modulepreload" crossorigin href="/assets/escape-Cff9jkNl.js">
+  <link rel="modulepreload" crossorigin href="/assets/product-card-MiDTYTw-.js">
+  <link rel="modulepreload" crossorigin href="/assets/products-ui-BkOEmym3.js">
+  <link rel="modulepreload" crossorigin href="/assets/category-D16ce7nU.js">
+  <link rel="modulepreload" crossorigin href="/assets/size-Bou9eYDS.js">
+  <link rel="modulepreload" crossorigin href="/assets/seo-BqePMvHQ.js">
+  <link rel="modulepreload" crossorigin href="/assets/performanceMode-DPnyGZTy.js">
+  <link rel="modulepreload" crossorigin href="/assets/productPreloadRegistry-DP4pE92i.js">
+  <link rel="modulepreload" crossorigin href="/assets/personalization-BYG-ECav.js">
+  <link rel="modulepreload" crossorigin href="/assets/embroidery-date-CpfWhTy7.js">
+  <link rel="modulepreload" crossorigin href="/assets/date-entry-1SknYpe9.js">
+  <link rel="modulepreload" crossorigin href="/assets/personalization-SvyZiai7.js">
+  <link rel="modulepreload" crossorigin href="/assets/cart-share-DuBrUsWh.js">
+  <link rel="modulepreload" crossorigin href="/assets/shop-Z_2zOPAp.js">
+  <link rel="stylesheet" crossorigin href="/assets/layout-DeIQ2dF4.css">
+  <link rel="stylesheet" crossorigin href="/assets/storefront-chat-trigger-BvmPHXQ9.css">
+  <link rel="stylesheet" crossorigin href="/assets/personalization-xIk1iu0H.css">
+  <link rel="stylesheet" crossorigin href="/assets/main-CvIu3qIW.css">
+  <link rel="stylesheet" crossorigin href="/assets/seo-performance-Dqi0FZpr.css">
+  <link rel="stylesheet" crossorigin href="/assets/custom-shirt-DjeoZtHJ.css">
+  <link rel="stylesheet" crossorigin data-route-css="1" onerror="this.dataset.cssFailed='1'" href="/assets/privacy-zL-6QNac.css">
+</head>
+
+<body>
+  <div id="app-shell">
+    
+    <div class="store-top-announcement" style="background:#8d2a2c;color:#fff;font-size:10px;padding:6px 14px;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500;line-height:1.4">
+      <span><b>FREE SHIP</b> toàn quốc cho <strong>đơn từ 2 áo</strong></span>
+      <a href="/chinh-sach-doi-tra" style="color:#ffe4e6;text-decoration:underline;font-weight:700;margin-left:4px">Chính sách bảo hành</a>
+    </div>
+    <header class="store-topbar">
+      <a class="store-brand" href="/" aria-label="Về trang chủ HighXPrint">
+        <span class="store-brand-mark"><img src="/LOGO.png?v=20261213" alt="HighXPrint – ÁO ĐÔI · ÁO IN TÊN" decoding="async" width="138" height="54" onerror="this.style.display='none'"></span>
+        <span class="store-brand-copy"><b>HighXPrint</b><span>ÁO ĐÔI · ÁO IN TÊN</span></span>
+      </a>
+      <nav class="store-desktop-nav" aria-label="Điều hướng desktop"><a class="store-desktop-nav-link" href="/" data-desktop-nav>Trang chủ</a><a class="store-desktop-nav-link" href="/cua-hang" data-desktop-nav>Sản phẩm</a><a class="store-desktop-nav-link" href="/ao-doi-thiet-ke-rieng" data-desktop-nav>Áo custom</a><a class="store-desktop-nav-link" href="/tu-van-size" data-desktop-nav>Tư vấn size</a><a class="store-desktop-nav-link" href="/membership" data-desktop-nav>Membership</a></nav>
+      <div class="store-header-actions">
+        
+    <div class="store-lang-picker" data-store-lang-picker>
+      <button type="button" class="store-lang-btn" data-store-lang-toggle aria-label="Chọn ngôn ngữ website" aria-expanded="false">
+        <span class="store-lang-flag" data-store-current-flag>🇻🇳</span>
+        <span class="store-lang-code" data-store-current-code>VI</span>
+        <svg class="store-lang-arrow" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <ul class="store-lang-menu" data-store-lang-menu>
+        
+        <li>
+          <button type="button" class="store-lang-item is-active" data-site-lang="vi">
+            <span>🇻🇳</span>
+            Tiếng Việt
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="en">
+            <span>🇬🇧</span>
+            English
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="zh">
+            <span>🇨🇳</span>
+            中文 (简体)
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="th">
+            <span>🇹🇭</span>
+            ภาษาไทย
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="km">
+            <span>🇰🇭</span>
+            ភាសាខ្មែរ
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="ko">
+            <span>🇰🇷</span>
+            한국어
+          </button>
+        </li>
+      
+        <li>
+          <button type="button" class="store-lang-item" data-site-lang="ja">
+            <span>🇯🇵</span>
+            日本語
+          </button>
+        </li>
+      
+      </ul>
+    </div>
+        <a class="store-icon-btn" href="/search" aria-label="Tìm kiếm"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>
+        <a class="store-icon-btn store-desktop-action" href="/login" aria-label="Tài khoản"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-4.2 3.8-6 7.5-6s6.3 1.8 7.5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></a>
+        <a class="store-icon-btn" href="/cart" aria-label="Giỏ hàng"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.7 5h2l1.6 9.1a2 2 0 0 0 2 1.7h7.8a2 2 0 0 0 2-1.6L20.3 8H6.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.4" cy="19" r="1.2" fill="currentColor"/><circle cx="17.2" cy="19" r="1.2" fill="currentColor"/></svg><span class="store-cart-count cart-count">0</span></a>
+      </div>
+    </header>
+    <main class="main-content" id="page-content"><div class="privacy-page" data-ssr-page="complaints">
+      <!-- Hero Banner -->
+      <section class="privacy-hero">
+        <div class="privacy-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+          <span>Bảo vệ quyền lợi người tiêu dùng theo Điều 7 Nghị định 248/2026/NĐ-CP</span>
+        </div>
+        <h1>QUY TRÌNH TIẾP NHẬN &amp; GIẢI QUYẾT KHIẾU NẠI</h1>
+        <p class="privacy-tagline">HighXPrint cam kết lắng nghe, giải quyết minh bạch và bảo đảm quyền lợi tối đa cho khách hàng</p>
+        <p class="privacy-meta">Công khai các kênh tiếp nhận trực tuyến, các bước xử lý chuẩn hóa, thời hạn phản hồi ban đầu và thời gian giải quyết chi tiết cho từng trường hợp phát sinh.</p>
+      </section>
+
+      <!-- Commitment Statement -->
+      <div class="privacy-commit-card">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        <div>
+          <strong>Cam kết phục vụ của HighXPrint:</strong> Sự hài lòng và tin yêu của quý khách là ưu tiên cao nhất của chúng tôi. HighXPrint cam kết <strong>phản hồi ban đầu trong vòng 02 ngày làm việc</strong> kể từ khi tiếp nhận khiếu nại, đồng thời phối hợp giải quyết nhanh chóng, công tâm, lấy quyền lợi chính đáng của người tiêu dùng làm trọng tâm xử lý.
+        </div>
+      </div>
+
+      <!-- Complaints Policy Sections -->
+      <div class="privacy-sections">
+
+        <!-- 1. Kênh tiếp nhận -->
+        <section class="privacy-card">
+          <div class="privacy-card-header">
+            <div class="privacy-card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            </div>
+            <div>
+              <div class="privacy-card-num">Điều 1</div>
+              <h2 class="privacy-card-title">Các kênh tiếp nhận khiếu nại &amp; Yêu cầu hỗ trợ</h2>
+            </div>
+          </div>
+          <div class="privacy-card-body">
+            <p>Theo quy định tại Điều 7 Nghị định 248/2026/NĐ-CP, HighXPrint thiết lập hệ thống tiếp nhận đa kênh chính thức, bao gồm tối thiểu các kênh trực tuyến phục vụ liên tục:</p>
+            <ul>
+              <li><strong>Kênh trực tuyến 1 – Zalo chính thức (Khuyên dùng):</strong> <a href="https://zalo.me/0349626007" target="_blank" rel="noopener noreferrer"><strong>https://zalo.me/0349626007</strong></a>
+                <br>Khách hàng gửi tin nhắn, hình ảnh/video khui bưu phẩm, lỗi áo hoặc mã vận đơn trực tiếp. Hệ thống tiếp nhận 24/7 và phản hồi trong khung giờ làm việc.
+              </li>
+              <li><strong>Kênh trực tuyến 2 – Hộp thư điện tử (Email CSKH):</strong> <a href="mailto:support@highxprint.com"><strong>support@highxprint.com</strong></a>
+                <br>Chuyên tiếp nhận các văn bản, sao kê giao dịch ngân hàng, biên bản bàn giao bưu phẩm và các khiếu nại cần lưu trữ hồ sơ đối soát tài chính.
+              </li>
+              <li><strong>Kênh trực tuyến 3 – CSKH HighXPrint trực tiếp trên Website:</strong> Tích hợp khung chat tương tác ngay góc dưới màn hình website <em>highxprint.com</em>, hỗ trợ khách hàng nhanh chóng trong lúc duyệt xem và mua sắm.</li>
+              <li><strong>Kênh Thoại – Hotline Chăm sóc khách hàng:</strong> <a href="tel:0349626007"><strong>0349 626 007</strong></a>
+                <br>Thời gian tiếp nhận cuộc gọi: <strong>8:30 – 17:30 hàng ngày</strong> tất cả các ngày trong tuần (bao gồm Thứ Bảy, Chủ Nhật và các dịp lễ).
+              </li>
+              <li><strong>Tiếp nhận trực tiếp tại trụ sở &amp; văn phòng HighXPrint:</strong>
+                <ul>
+                  <li><em>Trụ sở chính:</em> C60, đường 30/4, Phường Ninh Kiều, TP. Cần Thơ, Việt Nam.</li>
+                  <li><em>Chi nhánh TP.HCM:</em> 230/8 QL1A, Phường Tam Bình, TP. Thủ Đức, TP.HCM.</li>
+                </ul>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 2. Thời hạn phản hồi ban đầu -->
+        <section class="privacy-card">
+          <div class="privacy-card-header">
+            <div class="privacy-card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            <div>
+              <div class="privacy-card-num">Điều 2</div>
+              <h2 class="privacy-card-title">Thời hạn phản hồi ban đầu đối với khiếu nại</h2>
+            </div>
+          </div>
+          <div class="privacy-card-body">
+            <div class="privacy-notice-box" style="margin-top:0;margin-bottom:14px;border-left:4px solid #8d2a2c;">
+              <strong>Cam kết thời hạn phản hồi ban đầu:</strong>
+              <p style="margin:6px 0 0;font-size:14px;color:#2b2020;font-weight:600;">
+                HIGHXPRINT phản hồi ban đầu trong vòng 02 ngày làm việc (tối đa 48 giờ) kể từ thời điểm nhận được thông tin phản ánh, khiếu nại hoặc yêu cầu hỗ trợ từ quý khách hàng.
+              </p>
+            </div>
+            <p>Nội dung phản hồi ban đầu từ HighXPrint gửi tới quý khách bao gồm:</p>
+            <ol>
+              <li><strong>Xác nhận đã tiếp nhận thông tin:</strong> Ghi nhận nội dung phản ánh, mã số đơn hàng và các bằng chứng hình ảnh/video gửi kèm.</li>
+              <li><strong>Cung cấp mã số tiếp nhận (Ticket ID):</strong> Giúp quý khách dễ dàng theo dõi tiến độ xử lý qua tin nhắn Zalo hoặc Hotline.</li>
+              <li><strong>Thông tin chuyên viên phụ trách:</strong> Họ tên và kênh liên lạc của chuyên viên chăm sóc khách hàng trực tiếp xử lý vụ việc.</li>
+              <li><strong>Kế hoạch xác minh và thời hạn hoàn tất dự kiến:</strong> Nêu rõ các bước đang tiến hành (kiểm tra camera kho, đối soát vận đơn SPX Express hoặc tra cứu liên ngân hàng).</li>
+            </ol>
+            <p><em>* Trường hợp ưu tiên đặc biệt:</em> Đối với các sự cố thanh toán bị trừ tiền tài khoản ngân hàng hoặc đơn hàng giao nhầm sát giờ tổ chức kỷ niệm, đội ngũ HighXPrint ưu tiên phản hồi khẩn cấp ngay trong vòng <strong>02 đến 04 giờ làm việc</strong>.</p>
+          </div>
+        </section>
+
+        <!-- 3. Các bước quy trình xử lý -->
+        <section class="privacy-card">
+          <div class="privacy-card-header">
+            <div class="privacy-card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <div>
+              <div class="privacy-card-num">Điều 3</div>
+              <h2 class="privacy-card-title">Quy trình 4 bước tiếp nhận và xử lý khiếu nại</h2>
+            </div>
+          </div>
+          <div class="privacy-card-body">
+            <p>Mọi yêu cầu khiếu nại được xử lý theo quy trình 4 bước chuẩn mực, minh bạch và có truy xuất đầy đủ:</p>
+
+            <div class="privacy-step-list">
+              <div class="privacy-step-card">
+                <div class="privacy-step-badge">1</div>
+                <div class="privacy-step-detail">
+                  <div class="privacy-step-title">Bước 1: Tiếp nhận yêu cầu &amp; Phản hồi ban đầu (≤ 02 ngày làm việc)</div>
+                  <div class="privacy-step-desc">
+                    Khách hàng gửi thông tin khiếu nại qua Zalo, Email hoặc Hotline kèm mã đơn hàng. Hệ thống HighXPrint tạo hồ sơ xử lý và gửi văn bản/tin nhắn xác nhận tiếp nhận ban đầu theo cam kết.
+                  </div>
+                </div>
+              </div>
+
+              <div class="privacy-step-card">
+                <div class="privacy-step-badge">2</div>
+                <div class="privacy-step-detail">
+                  <div class="privacy-step-title">Bước 2: Phân loại, Kiểm tra &amp; Xác minh khách quan</div>
+                  <div class="privacy-step-desc">
+                    Bộ phận CSKH kết nối cùng Kho vận, Kế toán và Đơn vị vận chuyển SPX Express. Trích xuất video bàn đóng gói hàng hóa, kiểm tra lịch sử quét mã bưu kiện trên hành trình giao nhận hoặc sao kê đối soát tài khoản thanh toán.
+                  </div>
+                </div>
+              </div>
+
+              <div class="privacy-step-card">
+                <div class="privacy-step-badge">3</div>
+                <div class="privacy-step-detail">
+                  <div class="privacy-step-title">Bước 3: Đề xuất giải pháp &amp; Thống nhất phương án cùng khách hàng</div>
+                  <div class="privacy-step-desc">
+                    Chuyên viên HighXPrint chủ động liên hệ qua điện thoại/Zalo để trình bày kết quả xác minh và đưa ra hướng giải quyết tối ưu (đổi hàng mới tận nơi 2 bước, giao bổ sung, hoàn tiền 100% hoặc voucher bồi hoàn trải nghiệm).
+                  </div>
+                </div>
+              </div>
+
+              <div class="privacy-step-card">
+                <div class="privacy-step-badge">4</div>
+                <div class="privacy-step-detail">
+                  <div class="privacy-step-title">Bước 4: Thực thi biện pháp khắc phục &amp; Đóng hồ sơ khiếu nại</div>
+                  <div class="privacy-step-desc">
+                    Triển khai ngay hành động đã thống nhất (điều phối Shipper mang áo mới đến đổi tận nhà, thực hiện lệnh chuyển khoản hoàn tiền). CSKH gọi điện theo dõi kết quả sau khi khách nhận hàng/tiền thành công và ghi nhận đánh giá dịch vụ.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Thời gian giải quyết từng vấn đề phổ biến -->
+        <section class="privacy-card">
+          <div class="privacy-card-header">
+            <div class="privacy-card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <div>
+              <div class="privacy-card-num">Điều 4</div>
+              <h2 class="privacy-card-title">Thời gian dự kiến giải quyết cụ thể cho từng vấn đề phổ biến</h2>
+            </div>
+          </div>
+          <div class="privacy-card-body">
+            <p>Nhằm đảm bảo tính minh bạch theo Điều 7 Nghị định 248/2026/NĐ-CP, HighXPrint niêm yết công khai hạn mức thời gian dự kiến giải quyết cho từng nhóm vấn đề thường gặp:</p>
+
+            <div class="privacy-table-wrap">
+              <table class="privacy-table">
+                <thead>
+                  <tr>
+                    <th style="min-width: 170px;">Nhóm vấn đề</th>
+                    <th style="min-width: 150px;">Thời gian dự kiến giải quyết</th>
+                    <th>Biện pháp khắc phục của HighXPrint</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Đổi trả sản phẩm</strong><br><small>(Áo có sẵn: đổi size, màu, mẫu do mặc chưa vừa ý. Áo custom không đổi size, chỉ đổi trả khi áo lỗi)</small></td>
+                    <td><strong style="color:#8d2a2c;">02 – 04 ngày làm việc</strong></td>
+                    <td>Kích hoạt quy trình <strong>đổi hàng siêu tốc tận nơi 2 bước</strong> qua SPX Express. Shipper mang sản phẩm mới đến tận nhà và nhận lại áo cũ cùng lúc. Khách hàng không cần tự đem ra bưu cục.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Sự cố giao hàng &amp; Vận chuyển</strong><br><small>(Giao chậm quá hạn, sai lộ trình, nghi ngờ thất lạc)</small></td>
+                    <td><strong style="color:#8d2a2c;">01 – 02 ngày làm việc (24 – 48 giờ)</strong></td>
+                    <td>Tra cứu API SPX Express, liên hệ bưu cục phát hối thúc giao ưu tiên. Nếu bưu phẩm thất lạc quá 07 ngày, HighXPrint lập tức xuất gửi đơn hàng mới thay thế hoặc hoàn tiền 100% cho bạn.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Sự cố thanh toán &amp; Tài chính</strong><br><small>(Bị trừ tiền nhưng chưa thấy đơn, quét trùng mã, chuyển thừa/thiếu)</small></td>
+                    <td><strong style="color:#8d2a2c;">Trong vòng 24 giờ làm việc</strong></td>
+                    <td>Đối soát hệ thống VietQR tự động. HighXPrint hoàn tiền 100% về số tài khoản ngân hàng chính chủ của quý khách trong 24h – 48h làm việc, không thu bất kỳ khoản phí phát sinh nào.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Sản phẩm lỗi kỹ thuật / Lỗi giao sai</strong><br><small>(Rách vải, lỗi đường may, sai màu/size so với đơn đặt)</small></td>
+                    <td><strong style="color:#8d2a2c;">Trong vòng 24 – 48 giờ làm việc</strong></td>
+                    <td>Miễn phí toàn bộ 100% phí vận chuyển 2 chiều. Điều phối shipper mang sản phẩm chuẩn mới tinh đến đổi ngay tận nhà hoặc hoàn trả 100% tiền nếu sản phẩm hết hàng.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Phản ánh về thái độ phục vụ &amp; Dịch vụ</strong><br><small>(Góp ý tư vấn viên, shipper hoặc thời gian chờ)</small></td>
+                    <td><strong style="color:#8d2a2c;">Trong vòng 24 giờ làm việc</strong></td>
+                    <td>Quản lý dịch vụ khách hàng liên hệ trực tiếp lắng nghe, xin lỗi chân thành, giải thích thấu đáo và gửi tặng voucher ưu đãi chăm sóc trải nghiệm của quý khách.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p><em>* Lưu ý:</em> Thời gian giải quyết tính từ khi HighXPrint nhận đủ thông tin và bằng chứng hợp lệ từ khách hàng. Trong trường hợp bất khả kháng (thiên tai, bão lũ phong tỏa giao thông), HighXPrint sẽ thông báo kịp thời về thời gian dự kiến điều chỉnh.</p>
+          </div>
+        </section>
+
+        <!-- 5. Công cụ và biện pháp hỗ trợ giải quyết -->
+        <section class="privacy-card">
+          <div class="privacy-card-header">
+            <div class="privacy-card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </div>
+            <div>
+              <div class="privacy-card-num">Điều 5</div>
+              <h2 class="privacy-card-title">Công cụ &amp; Biện pháp HighXPrint áp dụng để hỗ trợ giải quyết</h2>
+            </div>
+          </div>
+          <div class="privacy-card-body">
+            <p>Để đảm bảo quá trình xử lý khiếu nại diễn ra nhanh gọn, chính xác và có cơ sở khách quan, HighXPrint ứng dụng các công cụ kỹ thuật và biện pháp nghiệp vụ hiện đại:</p>
+            <ul>
+              <li><strong>Hệ thống liên kết API đối tác bưu chính SPX Express:</strong> Kết nối trực tiếp hệ thống quản lý đơn hàng của HighXPrint với SPX Express, cho phép định vị bưu kiện theo thời gian thực, kiểm tra số điện thoại Shipper phụ trách, lịch sử phát và can thiệp điều phối phát lại trong tích tắc.</li>
+              <li><strong>Camera an ninh ghi hình niêm phong đóng gói tại Kho:</strong> 100% đơn hàng trước khi dán nhãn gửi đi đều được quét mã vạch và ghi hình trực tiếp tại bàn đóng gói (thời lượng lưu trữ tối thiểu 30 ngày). Đây là bằng chứng khách quan, minh bạch để giải quyết dứt điểm các trường hợp báo thiếu hàng, sai mẫu hoặc sản phẩm bị biến dạng do vận chuyển.</li>
+              <li><strong>Hệ thống đối soát thanh toán điện tử tự động (VietQR / Internet Banking):</strong> Tự động tra cứu và đối chiếu mã giao dịch thanh toán trong thời gian thực, loại bỏ hoàn toàn tình trạng thất lạc chứng từ thanh toán.</li>
+              <li><strong>Dịch vụ đổi trả siêu tốc tận nơi 2 bước (Door-to-door Exchange):</strong> Khách hàng không cần phải tự đóng thùng mang ra bưu cục gửi hàng. HighXPrint chịu toàn bộ khâu điều phối Shipper giao mới và thu cũ tận cửa nhà.</li>
+              <li><strong>Hệ thống quản lý vé hỗ trợ (Ticket System):</strong> Ghi nhận đầy đủ lịch sử tương tác, ghi âm cuộc gọi CSKH, cam kết không để sót hoặc chậm trễ bất kỳ phản ánh nào từ người tiêu dùng.</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 6. Quyền và nghĩa vụ các bên -->
+        <section class="privacy-card">
+          <div class="privacy-card-header">
+            <div class="privacy-card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+            </div>
+            <div>
+              <div class="privacy-card-num">Điều 6</div>
+              <h2 class="privacy-card-title">Quyền và trách nhiệm của các bên khi khiếu nại</h2>
+            </div>
+          </div>
+          <div class="privacy-card-body">
+            <p><strong>6.1. Trách nhiệm của HighXPrint:</strong></p>
+            <ul>
+              <li>Tiếp nhận mọi ý kiến phản ánh với tinh thần cầu thị, lịch sự và lắng nghe.</li>
+              <li>Tuân thủ nghiêm túc thời hạn phản hồi ban đầu trong vòng 02 ngày làm việc và giải quyết dứt điểm theo thời gian quy định tại Điều 4.</li>
+              <li>Bảo mật tuyệt đối thông tin cá nhân của người khiếu nại theo Điều 5 Nghị định 248/2026/NĐ-CP và Luật Bảo vệ dữ liệu cá nhân.</li>
+              <li>Chịu hoàn toàn chi phí phát sinh nếu lỗi thuộc về quy trình sản xuất, đóng gói hoặc giao nhầm từ phía HighXPrint.</li>
+            </ul>
+            <p><strong>6.2. Trách nhiệm của khách hàng:</strong></p>
+            <ul>
+              <li>Cung cấp thông tin trung thực, chính xác gồm: Mã đơn hàng, số điện thoại người nhận, mô tả rõ ràng vấn đề gặp phải kèm hình ảnh/video bưu phẩm (nếu có).</li>
+              <li>Giữ nguyên vẹn sản phẩm, tem mác và bao bì đóng gói khi yêu cầu đổi trả size hoặc mẫu mã theo quy định.</li>
+              <li>Hợp tác cùng chuyên viên CSKH HighXPrint và đơn vị vận chuyển SPX Express trong quá trình xác minh thông tin.</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 7. Cơ chế hòa giải & Cơ quan thẩm quyền -->
+        <section class="privacy-card">
+          <div class="privacy-card-header">
+            <div class="privacy-card-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div>
+              <div class="privacy-card-num">Điều 7</div>
+              <h2 class="privacy-card-title">Cơ chế thương lượng hòa giải &amp; Giải quyết tranh chấp</h2>
+            </div>
+          </div>
+          <div class="privacy-card-body">
+            <p>7.1. HighXPrint luôn ưu tiên giải quyết mọi bất đồng, tranh chấp thông qua hình thức <strong>thương lượng và hòa giải trực tiếp</strong> trên tinh thần tôn trọng quyền lợi của người tiêu dùng và giữ gìn uy tín thương hiệu.</p>
+            <p>7.2. Trong trường hợp tranh chấp phát sinh mà hai bên không thể đạt được tiếng nói chung qua thương lượng trong vòng <strong>30 ngày</strong> kể từ ngày khiếu nại được tiếp nhận, một trong hai bên có quyền đưa vụ việc ra:</p>
+            <ul>
+              <li><strong>Hội Bảo vệ quyền lợi người tiêu dùng</strong> để được hỗ trợ tư vấn, hòa giải theo quy định của Luật Bảo vệ quyền lợi người tiêu dùng.</li>
+              <li><strong>Tòa án nhân dân có thẩm quyền</strong> tại TP. Cần Thơ hoặc TP. Hồ Chí Minh để giải quyết theo trình tự tố tụng của pháp luật nước Cộng hòa Xã hội Chủ nghĩa Việt Nam. Phán quyết của Tòa án là quyết định cuối cùng có hiệu lực ràng buộc các bên.</li>
+            </ul>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Contact Banner -->
+      <div class="privacy-contact-box">
+        <h2>Bạn cần phản ánh hoặc hỗ trợ ngay lúc này?</h2>
+        <p>Đội ngũ chăm sóc khách hàng HighXPrint luôn sẵn sàng lắng nghe và đồng hành xử lý mọi vấn đề của bạn một cách thấu đáo và tận tâm nhất.</p>
+        <div class="privacy-contact-actions">
+          <a href="https://zalo.me/0349626007" target="_blank" rel="noopener noreferrer" class="privacy-btn privacy-btn-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Nhắn tin Zalo hỗ trợ ngay</span>
+          </a>
+          <a href="tel:0349626007" class="privacy-btn privacy-btn-outline">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            <span>Gọi Hotline: 0349 626 007</span>
+          </a>
+          <a href="mailto:support@highxprint.com" class="privacy-btn privacy-btn-outline">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            <span>Gửi Email hỗ trợ</span>
+          </a>
+        </div>
+      </div>
+  </div></main>
+    
+    <footer class="store-desktop-footer">
+      <div class="store-desktop-footer-inner">
+        <div class="store-footer-brand">
+          <img src="/LOGO-light.png?v=20261213" alt="Logo HighXPrint – ÁO ĐÔI · ÁO IN TÊN" loading="lazy" decoding="async" width="143" height="56" onerror="this.src='/LOGO-light.png?v=20261213'">
+          <p>Áo đôi, áo thun cặp đôi và những món quà giúp bạn nói lời yêu theo cách riêng.</p>
+        </div>
+        <div class="store-footer-column"><b>Mua sắm & Chính sách</b><a href="/cua-hang">Tất cả sản phẩm</a><a href="/ao-thun-doi">Áo thun đôi</a><a href="/ao-thun-long-sleeve-doi">Áo thun Long Sleeve</a><a href="/sweater-hoodie-doi">Hoodie & Sweater</a><a href="/ao-doi-thiet-ke-rieng">Áo custom theo yêu cầu</a><a href="/tu-van-size">Tư vấn size</a><a href="/dieu-khoan-giao-dich">Điều khoản giao dịch</a><a href="/chinh-sach-thanh-toan">Chính sách thanh toán</a><a href="/chinh-sach-giao-hang">Chính sách giao hàng</a><a href="/chinh-sach-doi-tra">Chính sách đổi trả</a><a href="/chinh-sach-bao-mat">Chính sách bảo mật</a><a href="/giai-quyet-khieu-nai">Giải quyết khiếu nại & yêu cầu hỗ trợ</a></div>
+        <div class="store-footer-column"><b>Khám phá</b><a href="/cam-nang">Cẩm nang</a><a href="/voucher-gacha">Voucher gacha: quay là có quà</a><a href="/thiep-dien-tu">Quà tặng e-card</a><a href="/membership">Membership</a><a href="/ve-chung-toi">Về HighXPrint</a></div>
+        <div class="store-footer-column store-footer-contact">
+          <b>CÔNG TY TNHH HIGHXPRINT</b>
+          <span>Mã số doanh nghiệp/MST: 1801822123</span>
+          <span>GCN ĐKDN số: 1801822123 do Sở KH&amp;ĐT TP. Cần Thơ cấp ngày 04/03/2026</span>
+          <span>Trụ sở chính: C60, đường 30/4, Phường Ninh Kiều, TP. Cần Thơ, Việt Nam</span>
+          <span>Chi nhánh TP.HCM: 230/8 QL1A, Phường Tam Bình, TP. Thủ Đức, TP.HCM</span>
+          <div class="store-footer-contact-links">
+            <a href="tel:0349626007">Điện thoại: 0349 626 007</a>
+            <a href="mailto:support@highxprint.com">Email: support@highxprint.com</a>
+            <a href="/giai-quyet-khieu-nai">Giải quyết khiếu nại & yêu cầu hỗ trợ</a>
+          </div>
+        </div>
+      </div>
+      <div class="store-desktop-footer-bottom">
+        <div class="store-desktop-footer-bottom-copy">
+          <span>© 2026 HighXPrint®. All rights reserved.</span>
+          <div class="store-footer-legal-links">
+            <a href="/dieu-khoan-giao-dich">Điều khoản giao dịch</a>
+            <span aria-hidden="true">·</span>
+            <a href="/chinh-sach-thanh-toan">Chính sách thanh toán</a>
+            <span aria-hidden="true">·</span>
+            <a href="/chinh-sach-giao-hang">Chính sách giao hàng</a>
+            <span aria-hidden="true">·</span>
+            <a href="/chinh-sach-doi-tra">Chính sách đổi trả</a>
+            <span aria-hidden="true">·</span>
+            <a href="/chinh-sach-bao-mat">Chính sách bảo vệ dữ liệu</a>
+            <span aria-hidden="true">·</span>
+            <a href="/giai-quyet-khieu-nai">Giải quyết khiếu nại & yêu cầu hỗ trợ</a>
+          </div>
+        </div>
+        <a href="http://online.gov.vn/nen-tang/5f263d7d-7232-41fe-ae5f-cb64179398c1" target="_blank" rel="noopener noreferrer">
+          <img src="/bo-cong-thuong.png" alt="HighXPrint đã thông báo Bộ Công Thương" loading="lazy" decoding="async" width="160" height="60">
+        </a>
+      </div>
+    </footer>
+    <nav class="store-bottom-nav" aria-label="Điều hướng chính"><a class="store-nav-item" href="/" data-store-nav><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m4 10 8-6 8 6v9H4v-9Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 19v-5h6v5" stroke="currentColor" stroke-width="1.8"/></svg><span>Trang chủ</span></a><a class="store-nav-item" href="/cua-hang" data-store-nav><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Danh mục</span></a><a class="store-nav-item" href="/ao-doi-thiet-ke-rieng" data-store-nav><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 14 9l6 2-6 2-2 6-2-6-6-2 6-2 2-6Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Custom</span></a><a class="store-nav-item" href="/tu-van-size" data-store-nav><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4h10l3 3-10 10-5-5L15 2" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m12 5 2 2M9.5 7.5l2 2M7 10l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Tư vấn size</span></a><a class="store-nav-item" href="/login" data-store-nav><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-4.2 3.8-6 7.5-6s6.3 1.8 7.5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Tài khoản</span></a></nav>
+    <div class="hx-chat" data-hx-chat>
+    <div class="hx-chat-channels" aria-label="Kênh liên hệ chăm sóc khách hàng">
+      <a class="hx-chat-channel" href="https://zalo.me/0349626007" target="_blank" rel="noopener noreferrer" aria-label="Liên hệ CSKH qua Zalo"><img src="/icons/customer-support/zalo.svg" alt="" loading="lazy" decoding="async" width="44" height="44"></a>
+      <a class="hx-chat-channel" href="https://www.instagram.com/highxprint/" target="_blank" rel="noopener noreferrer" aria-label="Liên hệ CSKH qua Instagram"><img src="/icons/customer-support/instagram.svg" alt="" loading="lazy" decoding="async" width="44" height="44"></a>
+      <a class="hx-chat-channel" href="https://www.messenger.com/t/110906638388509" target="_blank" rel="noopener noreferrer" aria-label="Liên hệ CSKH qua Facebook"><img src="/icons/customer-support/facebook.svg" alt="" loading="lazy" decoding="async" width="44" height="44"></a>
+    </div>
+    <button class="hx-chat-trigger" type="button" aria-label="Mở CSKH HighXPrint 24/7" aria-expanded="false" aria-controls="hx-chat-panel">
+      <span class="hx-chat-avatar" aria-hidden="true"><img src="/CSKH-HIGHXPRINT.webp" alt="" loading="lazy" decoding="async" width="44" height="44"></span><span class="hx-chat-trigger-copy"><b><span class="hx-chat-label-prefix">CSKH </span>HX</b><small>24/7</small></span>
+    </button>
+    <section class="hx-chat-panel" id="hx-chat-panel" aria-label="CSKH HighXPrint 24/7" hidden>
+      <header>
+        <div class="hx-chat-brand">
+          <span class="hx-chat-avatar" aria-hidden="true"><img src="/CSKH-HIGHXPRINT.webp" alt="" loading="lazy" decoding="async" width="38" height="38"></span>
+          <p><b data-chat-title>CSKH HighXPrint 24/7</b><small data-chat-subtitle>Hỗ trợ mua sắm cùng HighXPrint</small></p>
+        </div>
+        <div class="hx-chat-header-actions">
+          <div class="hx-chat-lang-picker" data-hx-lang-picker>
+            <button type="button" class="hx-chat-lang-btn" data-lang-toggle aria-label="Chọn ngôn ngữ tư vấn" aria-expanded="false">
+              <span class="hx-chat-lang-flag" data-lang-current-flag>🇻🇳</span>
+              <span class="hx-chat-lang-code" data-lang-current-code>VI</span>
+              <svg class="hx-chat-lang-arrow" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <ul class="hx-chat-lang-menu" data-lang-menu>
+              <li><button type="button" data-lang="vi" class="is-active"><span>🇻🇳</span> Tiếng Việt</button></li>
+              <li><button type="button" data-lang="en"><span>🇬🇧</span> English</button></li>
+              <li><button type="button" data-lang="zh"><span>🇨🇳</span> 中文</button></li>
+              <li><button type="button" data-lang="th"><span>🇹🇭</span> ภาษาไทย</button></li>
+              <li><button type="button" data-lang="km"><span>🇰🇭</span> ភាសាខ្មែរ</button></li>
+            </ul>
+          </div>
+          <button type="button" data-chat-close aria-label="Đóng CSKH HighXPrint 24/7">×</button>
+        </div>
+      </header>
+      <div class="hx-chat-messages" data-chat-messages aria-live="polite"></div>
+      <div class="hx-chat-suggestions" data-chat-suggestions>
+        <button type="button" data-suggestion="couple" data-question="Mình muốn tìm áo đôi đang bán">Tìm áo đôi</button>
+        <button type="button" data-suggestion="size" data-action="quick-size">Tư vấn size</button>
+        <button type="button" data-suggestion="shipping" data-question="Phí ship và thời gian giao hàng là bao lâu?">Phí & giao hàng</button>
+        <button type="button" data-suggestion="custom" data-question="Mình muốn đặt áo custom">Đặt áo custom</button>
+        <button type="button" data-suggestion="order" data-question="Mình muốn tra cứu đơn hàng">Tra cứu đơn</button>
+      </div>
+      <div class="hx-chat-size-modal" data-chat-size-modal hidden>
+        <div class="hx-chat-size-modal-header">
+          <span data-size-modal-title>📏 Tư vấn chọn size</span>
+          <button type="button" data-close-size-modal aria-label="Đóng">✕</button>
+        </div>
+        <div class="hx-chat-size-modal-body">
+          <div class="hx-chat-size-row">
+            <div class="hx-chat-size-field">
+              <label for="hx-size-height" data-size-height-label>Chiều cao</label>
+              <div class="hx-chat-input-unit">
+                <input id="hx-size-height" type="number" min="130" max="210" placeholder="165" inputmode="numeric" />
+                <span>cm</span>
+              </div>
+            </div>
+            <div class="hx-chat-size-field">
+              <label for="hx-size-weight" data-size-weight-label>Cân nặng</label>
+              <div class="hx-chat-input-unit">
+                <input id="hx-size-weight" type="number" min="30" max="160" step="0.1" placeholder="55" inputmode="numeric" />
+                <span>kg</span>
+              </div>
+            </div>
+          </div>
+          <div class="hx-chat-size-field">
+            <label for="hx-size-garment" data-size-garment-label>Loại áo</label>
+            <select id="hx-size-garment">
+              <option value="áo thun oversize" data-opt="oversize" selected>Áo thun Oversize</option>
+              <option value="áo sweater" data-opt="sweater">Áo Sweater</option>
+            </select>
+          </div>
+          <button type="button" class="hx-chat-size-submit" data-submit-size>Xem gợi ý size</button>
+        </div>
+      </div>
+      <form data-chat-form><label class="store-sr-only" for="hx-chat-input" data-chat-input-label>Nhập câu hỏi</label><textarea id="hx-chat-input" maxlength="800" rows="1" placeholder="Bạn muốn tìm sản phẩm nào?"></textarea><button type="submit" aria-label="Gửi câu hỏi" data-chat-submit-btn>Gửi</button></form>
+      <small class="hx-chat-note" data-chat-disclaimer>Chỉ nhập OTP trong ô xác minh bảo mật. Không gửi OTP, mật khẩu hoặc thông tin ngân hàng dưới dạng tin nhắn.</small>
+    </section>
+  </div>
+    <div class="store-toast" id="store-toast" role="status" aria-live="polite"></div>
+  </div>
+  <div id="google_translate_element" style="display:none"></div>
+  <script type="text/javascript">
+    function googleTranslateElementInit() {
+      new google.translate.TranslateElement({
+        pageLanguage: 'vi',
+        includedLanguages: 'en,zh-CN,th,km,ko,ja',
+        autoDisplay: false
+      }, 'google_translate_element');
+    }
+  </script>
+  <script type="text/javascript">
+    // Only for a visitor who picked another language (site-translator.ts sets the cookie and reloads). Loaded for everyone,
+    // its hidden spinner made the browser lay out and repaint every frame of every page.
+    if (/(?:^|;\s*)googtrans=\/[^;]+/.test(document.cookie)) {
+      var translateScript = document.createElement('script');
+      translateScript.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      translateScript.async = true;
+      document.body.appendChild(translateScript);
+    }
+  </script>
+  <script id="__HIGHXPRINT_SSR_STATE__" type="application/json">{"version":"1.0","route":"/complaints","renderedAt":1797094986816}</script>
+</body>
+
+</html>
